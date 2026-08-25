@@ -1,0 +1,19 @@
+ domain model need: 
+
+Interface AudioClassProvider which contains the method signature. It should contain a classifyAudio method which takes audioData (potentially as a FloatArray) and returns the classification result
+
+classification result class
+  - the list of categories within the audio
+  - duration
+  - optional timestamp 
+
+
+Category class
+   - need string field for label
+  - need float field for confidence score
+
+To run the classifier: 
+
+YamnetClassifier class which implements AudioClassProvider interface and defines the method
+
+Note: to make it live, we just run a continuous stream in the microphone (which Yamnet is built for) and the sound can be outputted live with barely any latency.
