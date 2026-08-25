@@ -1,0 +1,48 @@
+Volume sliders, including the user interface and the backend code for sliders.
+It will take the set of separated audio tracks and give the user interactive controls to raise,
+lower, or mute the volume of each track independently  and then let the user play this modified audio.
+
+Scope for this part:
+- UI: a slider for each classified track
+- Logic: converting a slider position into a gain multiplier that is then applied to that track's audio
+- Persisting the user's chosen volume/mute settings through JSON
+
+For each recording, this module receives a list of tracks, where, assuming each track has a unique ID,
+a label (e.g. "Dog bark"), a confidence score, and a reference to that track's isolated audio.
+
+
+Architectures & Planned Functions
+Data model
+
+data class SoundTrack(
+    val id: String,
+    val label: String,
+    val confidence: Float // Will I get both the audio and label/confidence in one object from Leo,
+            or will I get label/confidence from Chilli - will need like a shared ID for each classified and separated audio track.
+    val audio: blank, //isolated audio for this category - need to check with Leo how he is outputting the audio. As separate audio file per category?
+    var volume: Float = 1.0f, // gain multiplier where 0.0 = no sound, 1.0 = original, 2.0 = max? See if this works
+    var isMuted: Boolean = false // for mute button separate to slider
+)
+
+View Model
+
+(VolumeControlViewModel):
+loadTracks(tracks: List<SoundTrack>) — receive classified & separated tracks for the current recording
+
+setVolume(trackId: String, volume: Float) — update track's gain multiplier
+
+toggleMute(trackId: String) — mute/unmute track
+
+savePreferences(context: Context) — write current volume/mute settings to JSON in app storage - check if this is for the category as a whole
+
+loadPreferences(context: Context): List<SoundTrack> — read saved settings back on next launch
+
+
+User Interface
+
+
+TrackVolumeSlider(track, onVolumeChange, onMuteToggle) — one row with label + confidence %, slider and mute button
+TrackListScreen(viewModel) — lays out one TrackVolumeSlider per separated track in the current recording
+
+The idea is that the user will drag a slider through the UI, and the UI will call the viewModel.setVolume(trackId, newValue) and
+Then the view model will update the tracks volume field on the SoundTrack Object in the data model
