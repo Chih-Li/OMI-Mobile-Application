@@ -15,12 +15,24 @@ class VolumeControlViewModel: ViewModel(){
         _tracks.addAll(newTrack)
     }
 
-    fun setVolume(trackId: String, volume: Float) {}
+    fun setVolume(trackId: String, newVolume: Float) {
+        val index = _tracks.indexOfFirst { it.id == trackId }
+        if (index != -1) {
+            _tracks[index] = _tracks[index].copy(volume = newVolume)
+        }
+    }
 
-    fun toggleMute(trackId: String) {}
 
-    fun savePreferences(){}
+    fun toggleMute(trackId: String) {
+        val index = _tracks.indexOfFirst {it.id == trackId}
+        if (index != -1) {
+            val track = _tracks[index]
+            _tracks[index] = track.copy(isMuted = !track.isMuted)
+        }
+    }
 
-    fun loadPreferences(){}
+//    fun savePreferences(){} for after MVP write current volume/mute setting to JSON in app storage
+
+//    fun loadPreferences(){} for after MVP write current volume/mute setting to JSON in app storage
 
 }
