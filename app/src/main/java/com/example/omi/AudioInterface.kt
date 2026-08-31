@@ -77,6 +77,32 @@ fun audioPlayer(wavFile: File, context: Context): ExoPlayer {
     return exoPlayer
 }
 
+// Resamples to reduce sample rate by factor. For example
+// original sample rate: 32000, factor: 2, new sample rate: 32000/2 = 16000.
+// If outputFile is null then stores resampled data in wavFile.
+fun reduceSampleRate(wavFile: File, factor: Int, outputFile: File? = null) {
+    val out = outputFile?:wavFile
+    val inputAccessor = RandomAccessFile(wavFile, "r")
+    inputAccessor.seek(WAV_AUDIO_ENCODING_BYTE_POSITION.toLong())
+    val audioEncoding = inputAccessor.readInt() / 8
+    inputAccessor.seek(WAV_SAMPLE_RATE_BYTE_POSITION.toLong())
+    val sampleRate = inputAccessor.readInt()
+
+    inputAccessor.seek(WAV_HEADER_LENGTH.toLong())
+    val outputStream = FileOutputStream(out)
+    outputStream.write(ByteArray(WAV_HEADER_LENGTH))
+    val buffer = ByteArray(audioEncoding)
+    for (pos in WAV_HEADER_LENGTH..(inputAccessor.length() - audioEncoding) step (factor * audioEncoding).toLong()) {
+        inputAccessor.seek(pos)
+        inputAccessor.read(buffer, 0, audioEncoding)
+        outputStream.write(buffer)
+    }
+
+    inputAccessor.close()
+    outputStream.close()
+    writeWavHeader(out, sampleRate / factor, audioEncoding)
+}
+
 private fun writeWavHeader(outputFile: File, sampleRate: Int, audioEncoding: Int) {
     val totalAudioLength = outputFile.length() - WAV_HEADER_LENGTH
     val totalDataLength = totalAudioLength + 36
