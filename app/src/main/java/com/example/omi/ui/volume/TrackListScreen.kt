@@ -1,0 +1,44 @@
+package com.example.omi.ui.volume
+
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.tooling.preview.Preview
+import com.example.omi.domain.SoundTrack
+import com.example.omi.domain.VolumeControlViewModel
+import com.example.omi.ui.theme.OMITheme
+
+
+@Composable
+fun TrackListScreen (viewModel: VolumeControlViewModel) {
+    LazyColumn{
+        items(viewModel.tracks) {
+            track -> TrackVolumeSlider(track = track,
+                                    onVolumeChange = {newVolume -> viewModel.setVolume(track.id, newVolume)},
+                                    onMuteToggle = {viewModel.toggleMute(track.id)}
+            )
+        }
+    }
+}
+
+
+//test
+// TODO: maybe have a small tick where orginal 1.0 volumeis on the slider so users know
+
+@Preview(showBackground = true)
+@Composable
+fun TrackListScreenPreview() {
+    val fakeViewModel = remember {
+        VolumeControlViewModel().apply {
+            loadTracks(
+                listOf(
+                    SoundTrack(id = "1", label = "Speech", score = 0.87f),
+                    SoundTrack(id = "2", label = "Dog Barking", score = 0.56f),
+                    SoundTrack(id = "3", label = "Cat Meowing", score = 0.99f),
+                )
+            )
+        }
+    }
+    OMITheme{TrackListScreen(viewModel = fakeViewModel)}
+}

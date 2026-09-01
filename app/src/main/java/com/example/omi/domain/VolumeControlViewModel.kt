@@ -31,6 +31,14 @@ class VolumeControlViewModel: ViewModel(){
         }
     }
 
+    // add a delete function need to add button etc  in ui
+    fun deleteTrack(trackId: String){
+        val index = _tracks.indexOfFirst {it.id == trackId}
+        if (index != -1) {
+            _tracks.removeAt(index)
+        }
+    }
+
 //    fun savePreferences(){} for after MVP write current volume/mute setting to JSON in app storage
 
 //    fun loadPreferences(){} for after MVP write current volume/mute setting to JSON in app storage
