@@ -53,4 +53,8 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation("org.tensorflow:tensorflow-lite-task-audio:0.4.4")
     implementation("androidx.media3:media3-exoplayer:1.11.0")
+
+    // Tian added for volune up and down icons
+    implementation(libs.androidx.compose.material.icons.core)
+    implementation(libs.androidx.compose.material.icons.extended)
 }
