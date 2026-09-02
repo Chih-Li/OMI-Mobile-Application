@@ -1,0 +1,104 @@
+package com.example.omi.domain
+
+import androidx.lifecycle.ViewModel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class VolumeControlViewModelTest {
+
+    private lateinit var viewModel: VolumeControlViewModel
+
+    @Before
+    fun setup() {
+        viewModel = VolumeControlViewModel()
+        viewModel.loadTracks(
+            listOf(
+                SoundTrack(id = "1", label = "Speech", score = 0.9f),
+                SoundTrack(id = "2", label = "Dog Barking", score = 0.5f)
+            )
+        )
+    }
+
+    @Test //Checking if Volume Changes on the right track
+    fun setVolume_updatesCorrectTrack() {
+        viewModel.setVolume("1", 0.4f)
+
+        val updatedTrack = viewModel.tracks.first { it.id == "1" }
+        assertEquals(0.4f, updatedTrack.volume)
+    }
+
+    @Test //Checking if nothing happens setting volume on nonexistent track
+    fun setVolumeUnknownId() {
+        val beforestate = viewModel.tracks.map{it.copy()}
+        viewModel.setVolume("99", 0.4f)
+        assertEquals(beforestate, viewModel.tracks)
+    }
+
+    @Test //make sure the boundry cases works
+    fun setVolumeToBoundry(){
+        viewModel.setVolume("1", 0f)
+        assertEquals(0f, viewModel.tracks.first { it.id == "1" }.volume)
+
+        viewModel.setVolume("1", 2f)
+        assertEquals(2f, viewModel.tracks.first { it.id == "1" }.volume)
+    }
+    //The boundry for volume trusts the caller which is the slider which is set from 0 to 2 so
+    //shouldn't be possible to go beyond boundry
+
+    @Test // Should be able to be set past boundry maybe we set a hard limit in code to avoid
+    // glitches in the slider code? but should be fine to be left without limit
+    fun setVolumeToPastBoundry(){
+        viewModel.setVolume("1", -5f)
+        assertEquals(-5f, viewModel.tracks.first { it.id == "1" }.volume)
+
+        viewModel.setVolume("1", 20f)
+        assertEquals(20f, viewModel.tracks.first { it.id == "1" }.volume)
+    }
+
+    @Test //See if correct track is muted
+    fun toggleMute_flipsIsMuted() {
+        viewModel.toggleMute("2")
+        assertEquals(true, viewModel.tracks.first { it.id == "2" }.isMuted)
+
+        viewModel.toggleMute("2")
+        assertEquals(false, viewModel.tracks.first { it.id == "2" }.isMuted)
+    }
+
+    @Test //Checking if nothing happens muting on nonexistent track
+    fun toggleMuteUnknownId() {
+        val beforeState = viewModel.tracks.map{it.copy()}
+        viewModel.toggleMute("99")
+        assertEquals(beforeState, viewModel.tracks)
+    }
+
+    @Test //checks if mute doesnt affect volume
+    fun toggleMuteDoesntChangeVolume() {
+        viewModel.setVolume("1", 0.9f)
+        viewModel.toggleMute("1")
+
+        assertEquals(0.9f, viewModel.tracks.first { it.id == "1" }.volume)
+        assertTrue(viewModel.tracks.first { it.id == "1" }.isMuted)
+    }
+
+    @Test // if track is muted can volume still change
+    fun setVolume_whileMuted_stillUpdatesVolumeAndStaysMuted() {
+        viewModel.toggleMute("1")
+        viewModel.setVolume("1", 0.7f)
+
+        val track = viewModel.tracks.first { it.id == "1" }
+        assertEquals(0.7f, track.volume)
+        assertTrue(track.isMuted)
+    }
+
+    @Test //checks if loading a new track clears and works
+    fun loadTracksClearsOldTracks() {
+        viewModel.loadTracks(listOf(SoundTrack(id = "3", label = "Cat Meowing", score = 0.8f)))
+
+        assertEquals(1, viewModel.tracks.size)
+        assertEquals("3", viewModel.tracks.first().id)
+    }
+
+
+}

@@ -4,7 +4,7 @@ package com.example.omi.domain
 data class SoundTrack(
     val id: String,
     val label: String,
-    val confidence: Float,
+    val score: Float,
     //val audio___ : blank - need to see how leo is linking the files
     var volume: Float = 1.0f, // default 1.0, range 0.0 - 2.0
     var isMuted: Boolean = false // instead of just setting volume to 0 if ever unmuted it'll go back to og volume
