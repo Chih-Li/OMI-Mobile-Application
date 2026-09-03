@@ -1,5 +1,5 @@
 package com.example.omi.ui
-
+import com.example.omi.domain.CategoryScore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,9 +59,8 @@ fun HomeScreen(
         Text(
             text = "OMI",
             color = Color(0xFF334E7D),
-            fontSize = 54.sp,
+            fontSize = 75.sp,
             fontWeight = FontWeight.Medium,
-            letterSpacing = 2.sp,
             textAlign = TextAlign.Center,
             fontFamily = FontFamily.Serif,
             modifier = Modifier
@@ -81,8 +80,6 @@ fun HomeScreen(
                 contentDescription = "Detected sounds",
                 tint = Color(0xFF7C8494)
             )
-
-            Spacer(modifier = Modifier.width(6.dp))
 
             Text(
                 text = "Detected sounds",
@@ -117,16 +114,12 @@ fun HomeScreen(
                 contentDescription = null
             )
 
-            Spacer(modifier = Modifier.width(8.dp))
-
             Text(
                 text = if (isRecording) "Stop Recording" else "Start Recording",
                 fontSize = 16.sp,
                 modifier = Modifier.padding(vertical = 6.dp)
             )
         }
-
-
 
 
     }
@@ -140,9 +133,9 @@ fun HomeScreenPreview() {
         VolumeControlViewModel().apply {
             loadTracks(
                 listOf(
-                    SoundTrack(id = "1", label = "Speech", score = 0.87f),
-                    SoundTrack(id = "2", label = "Dog Barking", score = 0.56f),
-                    SoundTrack(id = "3", label = "Cat Meowing", score = 0.99f)
+                    SoundTrack(id = "1", categoryScore  = CategoryScore(label = "Speech", score = 0.87f)),
+                    SoundTrack(id = "2", categoryScore = CategoryScore("Dog Barking", score = 0.56f)),
+                    SoundTrack(id = "3", categoryScore = CategoryScore("Cat Meowing", score = 0.99f))
                 )
             )
         }
