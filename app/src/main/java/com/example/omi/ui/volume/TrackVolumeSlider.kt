@@ -30,7 +30,7 @@ fun TrackVolumeSlider(track: SoundTrack, onVolumeChange: (Float) -> Unit, onMute
     {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(text = "${track.label} (${(track.score * 100).toInt()}% Confidence)") //check if we want it to say Confidence or something else
+                Text(text = "${track.categoryScore.label} (${(track.categoryScore.score * 100).toInt()}% Confidence)") //check if we want it to say Confidence or something else
                 Text(text = if (track.isMuted) "Muted" else "Volume: ${(track.volume * 100).toInt()}%")
             }
 
@@ -38,7 +38,7 @@ fun TrackVolumeSlider(track: SoundTrack, onVolumeChange: (Float) -> Unit, onMute
                 Slider(value = track.volume, onValueChange = onVolumeChange, valueRange = 0f..2f, modifier = Modifier.weight(1f))
                 IconButton(onClick = onMuteToggle) {
                     Icon(imageVector = if (track.isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                        contentDescription = if (track.isMuted) "Unmute ${track.label} " else "Mute ${track.label}")
+                        contentDescription = if (track.isMuted) "Unmute ${track.categoryScore.label} " else "Mute ${track.categoryScore.label}")
                 }
             }
         }

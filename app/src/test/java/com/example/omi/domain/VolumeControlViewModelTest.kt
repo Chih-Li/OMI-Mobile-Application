@@ -1,6 +1,5 @@
 package com.example.omi.domain
 
-import androidx.lifecycle.ViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -15,8 +14,8 @@ class VolumeControlViewModelTest {
         viewModel = VolumeControlViewModel()
         viewModel.loadTracks(
             listOf(
-                SoundTrack(id = "1", label = "Speech", score = 0.9f),
-                SoundTrack(id = "2", label = "Dog Barking", score = 0.5f)
+                SoundTrack("1", categoryScore = CategoryScore("Speech", 0.9f)),
+                SoundTrack("2", categoryScore = CategoryScore("Dog Barking", 0.5f))
             )
         )
     }
@@ -94,8 +93,7 @@ class VolumeControlViewModelTest {
 
     @Test //checks if loading a new track clears and works
     fun loadTracksClearsOldTracks() {
-        viewModel.loadTracks(listOf(SoundTrack(id = "3", label = "Cat Meowing", score = 0.8f)))
-
+        viewModel.loadTracks(listOf(SoundTrack(id = "3", categoryScore = CategoryScore("Cat Meowing", 0.8f))))
         assertEquals(1, viewModel.tracks.size)
         assertEquals("3", viewModel.tracks.first().id)
     }
