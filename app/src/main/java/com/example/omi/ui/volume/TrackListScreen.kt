@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
+import com.example.omi.domain.CategoryScore
 import com.example.omi.domain.SoundTrack
 import com.example.omi.domain.VolumeControlViewModel
 import com.example.omi.ui.theme.OMITheme
@@ -33,12 +34,13 @@ fun TrackListScreenPreview() {
         VolumeControlViewModel().apply {
             loadTracks(
                 listOf(
-                    SoundTrack(id = "1", label = "Speech", score = 0.87f),
-                    SoundTrack(id = "2", label = "Dog Barking", score = 0.56f),
-                    SoundTrack(id = "3", label = "Cat Meowing", score = 0.99f),
+                    SoundTrack(id = "1", categoryScore = CategoryScore("Speech", 0.87f)),
+                    SoundTrack(id = "2", categoryScore = CategoryScore("Dog Barking", 0.56f)),
+                    SoundTrack(id = "3", categoryScore = CategoryScore("Cat Meowing", 0.99f)),
                 )
             )
         }
     }
     OMITheme{TrackListScreen(viewModel = fakeViewModel)}
 }
+
