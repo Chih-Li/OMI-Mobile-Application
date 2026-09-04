@@ -28,7 +28,6 @@ class VolumeControlViewModel @JvmOverloads constructor(
         }
     }
 
-
     fun toggleMute(trackId: String) {
         val index = _tracks.indexOfFirst {it.id == trackId}
         if (index != -1) {

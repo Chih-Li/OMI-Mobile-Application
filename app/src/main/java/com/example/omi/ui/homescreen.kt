@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
 
@@ -50,6 +51,19 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     var isRecording by remember { mutableStateOf(false) }
+
+
+
+    //Tian - Used for testing audio playback. Manually laoding tracks to verify real playback
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        val testFile = File(context.filesDir, "bird in park sound.wav")
+        viewModel.loadTracks(
+            listOf(SoundTrack(id = "1", categoryScore = CategoryScore("Test Sound", 1.0f), audio = testFile))
+        )
+    }
+    // remove once recording/classification/separation is actually wired
+
 
     Column(
         modifier = modifier
@@ -92,6 +106,23 @@ fun HomeScreen(
         TrackListScreen(
             viewModel = viewModel
         )
+
+        // temporary test audio player
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Button(onClick = { viewModel.play() }) {
+                Text("Play")
+            }
+            Button(onClick = { viewModel.pause() }) {
+                Text("Pause")
+            }
+        }
+        // will replace with actual
+
 
         Button(
             onClick = { isRecording = !isRecording },
