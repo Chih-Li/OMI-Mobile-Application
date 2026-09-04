@@ -7,7 +7,7 @@ data class SoundTrack(
     val id: String,
     val categoryScore: CategoryScore,
     val audio : File,
-    var volume: Float = 1.0f, // default 1.0, range 0.0 - 2.0
+    var volume: Float = 1.0f, // default 1.0, range 0.0 - 1.0 exo player cant go more than default
     var isMuted: Boolean = false // instead of just setting volume to 0 if ever unmuted it'll go back to og volume
 )
 

@@ -1,18 +1,28 @@
 package com.example.omi.domain
 
+import android.app.Application
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
 
-class VolumeControlViewModelTest {
 
+//added so that we can still test volume control model as exoplayer needs android file setup
+class FakeTrackPlayback : TrackPlayback {
+    override fun loadTracks(tracks: List<SoundTrack>) {}
+    override fun updateVolume(trackId: String, volume: Float, isMuted: Boolean) {}
+    override fun playAll() {}
+    override fun pauseAll() {}
+    override fun release() {}
+}
+
+class VolumeControlViewModelTest {
     private lateinit var viewModel: VolumeControlViewModel
 
     @Before
     fun setup() {
-        viewModel = VolumeControlViewModel()
+        viewModel = VolumeControlViewModel(Application(), FakeTrackPlayback())
         viewModel.loadTracks(
             listOf(
                 SoundTrack("1", categoryScore = CategoryScore("Speech", 0.9f), audio = File("fake/speech.wav")),
@@ -41,11 +51,11 @@ class VolumeControlViewModelTest {
         viewModel.setVolume("1", 0f)
         assertEquals(0f, viewModel.tracks.first { it.id == "1" }.volume)
 
-        viewModel.setVolume("1", 2f)
-        assertEquals(2f, viewModel.tracks.first { it.id == "1" }.volume)
+        viewModel.setVolume("1", 1f)
+        assertEquals(1f, viewModel.tracks.first { it.id == "1" }.volume)
     }
-    //The boundry for volume trusts the caller which is the slider which is set from 0 to 2 so
-    //shouldn't be possible to go beyond boundry
+    //The boundry for volume trusts the caller which is the slider which is set from 0 to 1 so
+    //shouldn't be possible to go beyond boundry. Cant go over 1 as exoplayer only allows up to 1
 
     @Test // Should be able to be set past boundry maybe we set a hard limit in code to avoid
     // glitches in the slider code? but should be fine to be left without limit

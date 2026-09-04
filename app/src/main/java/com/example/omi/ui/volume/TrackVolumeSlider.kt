@@ -35,7 +35,7 @@ fun TrackVolumeSlider(track: SoundTrack, onVolumeChange: (Float) -> Unit, onMute
             }
 
             Row(modifier = Modifier.fillMaxWidth()) {
-                Slider(value = track.volume, onValueChange = onVolumeChange, valueRange = 0f..2f, modifier = Modifier.weight(1f))
+                Slider(value = track.volume, onValueChange = onVolumeChange, valueRange = 0f..1f, modifier = Modifier.weight(1f))
                 IconButton(onClick = onMuteToggle) {
                     Icon(imageVector = if (track.isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                         contentDescription = if (track.isMuted) "Unmute ${track.categoryScore.label} " else "Mute ${track.categoryScore.label}")

@@ -1,4 +1,5 @@
 package com.example.omi.ui
+import android.app.Application
 import com.example.omi.domain.CategoryScore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.platform.LocalContext
 import java.io.File
 
 
@@ -127,9 +129,9 @@ fun HomeScreen(
 @Preview(showBackground = true)
 @Composable
 fun HomeScreenPreview() {
-
+    val context = LocalContext.current
     val fakeViewModel = remember {
-        VolumeControlViewModel().apply {
+        VolumeControlViewModel(context.applicationContext as Application).apply {
             loadTracks(
                 listOf(
                     SoundTrack(id = "1", categoryScore = CategoryScore("Speech", 0.87f), audio = File("fake/speech.wav")),

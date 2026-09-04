@@ -1,9 +1,11 @@
 package com.example.omi.ui.volume
 
+import android.app.Application
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.omi.domain.CategoryScore
 import com.example.omi.domain.SoundTrack
@@ -31,8 +33,9 @@ fun TrackListScreen (viewModel: VolumeControlViewModel) {
 @Preview(showBackground = true)
 @Composable
 fun TrackListScreenPreview() {
+    val context = LocalContext.current
     val fakeViewModel = remember {
-        VolumeControlViewModel().apply {
+        VolumeControlViewModel(context.applicationContext as Application).apply {
             loadTracks(
                 listOf(
                     SoundTrack(id = "1", categoryScore = CategoryScore("Speech", 0.87f), audio = File("fake/speech.wav")),
