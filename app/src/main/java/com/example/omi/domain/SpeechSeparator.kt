@@ -59,6 +59,7 @@ class SpeechSeparator(
             SoundTrack(id = "0",
                        categoryScore = CategoryScore("Speech", 1.0f),
                        //audio = sourceFile
+                        audio = outputFile //tian added
             )
         )
     }

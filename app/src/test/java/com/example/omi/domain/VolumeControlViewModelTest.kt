@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.File
 
 class VolumeControlViewModelTest {
 
@@ -14,8 +15,8 @@ class VolumeControlViewModelTest {
         viewModel = VolumeControlViewModel()
         viewModel.loadTracks(
             listOf(
-                SoundTrack("1", categoryScore = CategoryScore("Speech", 0.9f)),
-                SoundTrack("2", categoryScore = CategoryScore("Dog Barking", 0.5f))
+                SoundTrack("1", categoryScore = CategoryScore("Speech", 0.9f), audio = File("fake/speech.wav")),
+                SoundTrack("2", categoryScore = CategoryScore("Dog Barking", 0.5f), audio = File("fake/dog.wav"))
             )
         )
     }
@@ -93,7 +94,7 @@ class VolumeControlViewModelTest {
 
     @Test //checks if loading a new track clears and works
     fun loadTracksClearsOldTracks() {
-        viewModel.loadTracks(listOf(SoundTrack(id = "3", categoryScore = CategoryScore("Cat Meowing", 0.8f))))
+        viewModel.loadTracks(listOf(SoundTrack(id = "3", categoryScore = CategoryScore("Cat Meowing", 0.8f), audio = File("fake/cat.wav"))))
         assertEquals(1, viewModel.tracks.size)
         assertEquals("3", viewModel.tracks.first().id)
     }

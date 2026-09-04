@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 
@@ -40,7 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ButtonDefaults
-
+import java.io.File
 
 
 @Composable
@@ -133,9 +132,9 @@ fun HomeScreenPreview() {
         VolumeControlViewModel().apply {
             loadTracks(
                 listOf(
-                    SoundTrack(id = "1", categoryScore  = CategoryScore(label = "Speech", score = 0.87f)),
-                    SoundTrack(id = "2", categoryScore = CategoryScore("Dog Barking", score = 0.56f)),
-                    SoundTrack(id = "3", categoryScore = CategoryScore("Cat Meowing", score = 0.99f))
+                    SoundTrack(id = "1", categoryScore = CategoryScore("Speech", 0.87f), audio = File("fake/speech.wav")),
+                    SoundTrack(id = "2", categoryScore = CategoryScore("Dog Barking", 0.56f), audio = File("fake/dog.wav")),
+                    SoundTrack(id = "3", categoryScore = CategoryScore("Cat Meowing", 0.99f), audio = File("fake/cat.wav")),
                 )
             )
         }
