@@ -17,7 +17,7 @@ Data model
 data class SoundTrack(
     val id: String,
     val label: String,
-    val confidence: Float // Will I get both the audio and label/confidence in one object from Leo,
+    val score: Float // Will I get both the audio and label/confidence in one object from Leo,
             or will I get label/confidence from Chilli - will need like a shared ID for each classified and separated audio track.
     val audio: blank, //isolated audio for this category - need to check with Leo how he is outputting the audio. As separate audio file per category?
     var volume: Float = 1.0f, // gain multiplier where 0.0 = no sound, 1.0 = original, 2.0 = max? See if this works
