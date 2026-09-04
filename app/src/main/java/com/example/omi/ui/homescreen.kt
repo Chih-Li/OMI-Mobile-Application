@@ -1,102 +1,149 @@
 package com.example.omi.ui
-
+import com.example.omi.domain.CategoryScore
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.background
+import com.example.omi.domain.SoundTrack
+import com.example.omi.domain.VolumeControlViewModel
+import com.example.omi.ui.volume.TrackListScreen
+import com.example.omi.ui.theme.OMITheme
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Arrangement
+
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.ButtonDefaults
+
+
 
 @Composable
-fun SoundVolumeControl(
-    soundName: String,
-    volume: Float,
-    onVolumeChange: (Float) -> Unit
+fun HomeScreen(
+    viewModel: VolumeControlViewModel,
+    modifier: Modifier = Modifier
 ) {
-    Text(
-        text = "$soundName: ${(volume * 100).toInt()}%"
-    )
-
-    Slider(
-        value = volume,
-        onValueChange = onVolumeChange,
-        valueRange = 0f..1f
-    )
-}
-
-@Composable
-fun HomeScreen(modifier: Modifier = Modifier) {
     var isRecording by remember { mutableStateOf(false) }
-    var mute by remember {mutableStateOf(false)}
-
-    val sounds = listOf(
-        "Traffic",
-        "Speech",
-        "Music",
-        "Animals"
-    )
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF3F8F4))) {
+            .background(Color(0xFFF3F8F4))
+    ) {
 
         Text(
             text = "OMI",
-            color = Color(0xFF475569),
-            fontSize = 50.sp,
+            color = Color(0xFF334E7D),
+            fontSize = 75.sp,
+            fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
+            fontFamily = FontFamily.Serif,
             modifier = Modifier
-                .padding(top = 50.dp)
                 .fillMaxWidth()
+                .padding(top = 40.dp, bottom = 8.dp)
         )
-        val soundVolumes = remember {
-            mutableStateMapOf<String, Float>().apply {
-                sounds.forEach { sound ->
-                    this[sound] = 0.5f
-                }
-            }
-        }
 
-        sounds.forEach { sound ->
-            SoundVolumeControl(
-                soundName = sound,
-                volume = if (mute) 0f else soundVolumes[sound] ?: 0.5f,
-                onVolumeChange = { newVolume ->
-                    if (!mute) {
-                        soundVolumes[sound] = newVolume
-                    }
-                }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp, bottom = 18.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.GraphicEq,
+                contentDescription = "Detected sounds",
+                tint = Color(0xFF7C8494)
+            )
+
+            Text(
+                text = "Detected sounds",
+                color = Color(0xFF7C8494),
+                fontSize = 18.sp
             )
         }
+
+        TrackListScreen(
+            viewModel = viewModel
+        )
 
         Button(
             onClick = { isRecording = !isRecording },
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .padding(top = 30.dp)
+                .padding(top = 24.dp)
+                .width(220.dp),
+            shape = RoundedCornerShape(30.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (isRecording)
+                    Color(0xFF8A5A5A)
+                else
+                    Color(0xFF4F659A)
+            )
         ) {
+            Icon(
+                imageVector = if (isRecording)
+                    Icons.Default.Stop
+                else
+                    Icons.Default.Mic,
+                contentDescription = null
+            )
+
             Text(
                 text = if (isRecording) "Stop Recording" else "Start Recording",
-                modifier = Modifier.padding(top = 30.dp, bottom = 30.dp)
+                fontSize = 16.sp,
+                modifier = Modifier.padding(vertical = 6.dp)
             )
         }
-        Button(
-            onClick = {mute = !mute},
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
 
-        {
-            Text(text = if (mute) "Unmute" else "Mute")
-        }
+
+    }
 }
+
+@Preview(showBackground = true)
+@Composable
+fun HomeScreenPreview() {
+
+    val fakeViewModel = remember {
+        VolumeControlViewModel().apply {
+            loadTracks(
+                listOf(
+                    SoundTrack(id = "1", categoryScore  = CategoryScore(label = "Speech", score = 0.87f)),
+                    SoundTrack(id = "2", categoryScore = CategoryScore("Dog Barking", score = 0.56f)),
+                    SoundTrack(id = "3", categoryScore = CategoryScore("Cat Meowing", score = 0.99f))
+                )
+            )
+        }
+    }
+
+    OMITheme {
+        HomeScreen(
+            viewModel = fakeViewModel
+        )
+    }
 }
