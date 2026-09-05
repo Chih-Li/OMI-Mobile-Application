@@ -57,12 +57,28 @@ fun HomeScreen(
     //Tian - Used for testing audio playback. Manually laoding tracks to verify real playback
     val context = LocalContext.current
     LaunchedEffect(Unit) {
-        val testFile = File(context.filesDir, "bird in park sound.wav")
         viewModel.loadTracks(
-            listOf(SoundTrack(id = "1", categoryScore = CategoryScore("Test Sound", 1.0f), audio = testFile))
+            listOf(
+                SoundTrack(id = "1", categoryScore = CategoryScore("Bird", 1.0f), audio = File(context.filesDir, "bird in park sound.wav")),
+                SoundTrack(id = "2", categoryScore = CategoryScore("Restaurant", 1.0f), audio = File(context.filesDir, "busy_restaurant_sound.wav")),
+                SoundTrack(id = "3", categoryScore = CategoryScore("Spongebob Movie", 1.0f), audio = File(context.filesDir, "spongebob_movie.wav"))
+            )
         )
     }
+
+// single audio
+//    val context = LocalContext.current
+//    LaunchedEffect(Unit) {
+//        val testFile = File(context.filesDir, "bird in park sound.wav")
+//        viewModel.loadTracks(
+//            listOf(SoundTrack(id = "1", categoryScore = CategoryScore("Test Sound", 1.0f), audio = testFile))
+//        )
+//    }
+
+
     // remove once recording/classification/separation is actually wired
+    ///spongebob_movie.wav  busy_restaurant_sound.wav
+
 
 
     Column(
