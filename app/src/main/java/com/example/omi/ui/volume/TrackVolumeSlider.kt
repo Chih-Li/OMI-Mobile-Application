@@ -19,7 +19,10 @@ import com.example.omi.domain.SoundTrack
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 
 @Composable // Volume slider ui with Volume Slider, label, confidence score, volume and mute button
 fun TrackVolumeSlider(
@@ -34,9 +37,25 @@ fun TrackVolumeSlider(
     {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(text = "${track.categoryScore.label} (${(track.categoryScore.score * 100).toInt()}% Confidence)")
-                Text(text = if (track.isMuted) "Muted" else "Volume: ${(track.volume * 100).toInt()}%")
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+
+                Column {
+                    Text(
+                        text = track.categoryScore.label,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${(track.categoryScore.score * 100).toInt()}% Confidence",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp
+                    )
+                }
+                Text(
+                    text = if (track.isMuted) "Muted" else "Volume: ${(track.volume * 100).toInt()}%",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
             Row(modifier = Modifier.fillMaxWidth()) {

@@ -52,18 +52,12 @@ fun HomeScreen(
     var isRecording by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) } // for the play pause feature
 
-    //Tian - Used for testing audio playback. Manually loading tracks to verify real playback
     val context = LocalContext.current
-    LaunchedEffect(Unit) {
-        viewModel.loadTracks(
-            listOf(
-                SoundTrack(id = "1", categoryScore = CategoryScore("Bird", 1.0f), audio = File(context.filesDir, "bird in park sound.wav")),
-                SoundTrack(id = "2", categoryScore = CategoryScore("Restaurant", 1.0f), audio = File(context.filesDir, "busy_restaurant_sound.wav")),
-                SoundTrack(id = "3", categoryScore = CategoryScore("Spongebob Movie", 1.0f), audio = File(context.filesDir, "spongebob_movie.wav"))
-            )
-        )
-    }
-    // remove once recording/classification/separation is actually wired
+
+    // TEMPORARY Tian - Used for testing audio playback. Manually loading tracks to verify real playback
+    LaunchedEffect(Unit) { loadTestTracks(viewModel, context) }
+    // ^TEMPORARY - Delete this line and the private function loadTestTracks once real recording is done
+    // Record - yamnet -> Leo's part which then calls viewModel.loadTracks(...) assuming youll make a separate task to combine all this
 
     // OMI logo and Detected Sounds icon and text
     Column(
@@ -159,6 +153,16 @@ fun HomeScreen(
             )
         }
     }
+}
+
+// TEMPORARY-Delete Mathew recording/classification/separation is actually wired
+private fun loadTestTracks(viewModel: VolumeControlViewModel, context: android.content.Context) {
+    viewModel.loadTracks(
+        listOf(SoundTrack(id = "1", categoryScore = CategoryScore("Bird", 1.0f), audio = File(context.filesDir, "bird in park sound.wav")),
+            SoundTrack(id = "2", categoryScore = CategoryScore("Restaurant", 1.0f), audio = File(context.filesDir, "busy_restaurant_sound.wav")),
+            SoundTrack(id = "3", categoryScore = CategoryScore("Spongebob Movie", 1.0f), audio = File(context.filesDir, "spongebob_movie.wav"))
+        )
+    )
 }
 
 // Android Studio preview only
