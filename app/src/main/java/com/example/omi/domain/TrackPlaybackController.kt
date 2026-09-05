@@ -19,7 +19,15 @@ class TrackPlaybackController(private val context: Context) : TrackPlayback {
         players[trackId]?.volume = if (isMuted) 0f else volume.coerceIn(0f, 1f)
     }
 
+    //removed the it.seekto(0) so its purely just play button
     override fun playAll() {
+        players.values.forEach {
+            it.play()
+        }
+    }
+
+    //Added as playAll restarted so add a specific restart button
+    override fun restartAll() {
         players.values.forEach {
             it.seekTo(0)
             it.play()

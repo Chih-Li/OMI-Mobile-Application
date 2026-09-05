@@ -14,6 +14,7 @@ class FakeTrackPlayback : TrackPlayback {
     override fun updateVolume(trackId: String, volume: Float, isMuted: Boolean) {}
     override fun playAll() {}
     override fun pauseAll() {}
+    override fun restartAll() {}
     override fun release() {}
 }
 

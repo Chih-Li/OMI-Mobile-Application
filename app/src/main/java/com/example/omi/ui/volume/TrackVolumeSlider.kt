@@ -21,21 +21,29 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 
-@Composable
-fun TrackVolumeSlider(track: SoundTrack, onVolumeChange: (Float) -> Unit, onMuteToggle: () -> Unit) {
+@Composable // Volume slider ui with Volume Slider, label, confidence score, volume and mute button
+fun TrackVolumeSlider(
+    track: SoundTrack,
+    onVolumeChange: (Float) -> Unit,
+    onMuteToggle: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().padding(8.dp),
-        colors = CardDefaults.cardColors(containerColor = if (track.isMuted) Color(0xFFD9A3A3) //red check if we happy with this
-                                                else MaterialTheme.colorScheme.surfaceVariant)
+        colors = CardDefaults.cardColors(
+            containerColor = if (track.isMuted) Color(0xFFD9A3A3) // dull red
+            else MaterialTheme.colorScheme.surfaceVariant)
         )
     {
         Column(modifier = Modifier.padding(12.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(text = "${track.categoryScore.label} (${(track.categoryScore.score * 100).toInt()}% Confidence)") //check if we want it to say Confidence or something else
+            Row(modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(text = "${track.categoryScore.label} (${(track.categoryScore.score * 100).toInt()}% Confidence)")
                 Text(text = if (track.isMuted) "Muted" else "Volume: ${(track.volume * 100).toInt()}%")
             }
 
             Row(modifier = Modifier.fillMaxWidth()) {
-                Slider(value = track.volume, onValueChange = onVolumeChange, valueRange = 0f..1f, modifier = Modifier.weight(1f))
+                Slider(value = track.volume,
+                    onValueChange = onVolumeChange,
+                    valueRange = 0f..1f,
+                    modifier = Modifier.weight(1f))
                 IconButton(onClick = onMuteToggle) {
                     Icon(imageVector = if (track.isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                         contentDescription = if (track.isMuted) "Unmute ${track.categoryScore.label} " else "Mute ${track.categoryScore.label}")

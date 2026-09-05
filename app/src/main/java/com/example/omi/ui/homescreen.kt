@@ -44,17 +44,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
 
-
 @Composable
 fun HomeScreen(
     viewModel: VolumeControlViewModel,
     modifier: Modifier = Modifier
 ) {
     var isRecording by remember { mutableStateOf(false) }
+    var isPlaying by remember { mutableStateOf(false) } // for the play pause feature
 
-
-
-    //Tian - Used for testing audio playback. Manually laoding tracks to verify real playback
+    //Tian - Used for testing audio playback. Manually loading tracks to verify real playback
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         viewModel.loadTracks(
@@ -65,28 +63,14 @@ fun HomeScreen(
             )
         )
     }
-
-// single audio
-//    val context = LocalContext.current
-//    LaunchedEffect(Unit) {
-//        val testFile = File(context.filesDir, "bird in park sound.wav")
-//        viewModel.loadTracks(
-//            listOf(SoundTrack(id = "1", categoryScore = CategoryScore("Test Sound", 1.0f), audio = testFile))
-//        )
-//    }
-
-
     // remove once recording/classification/separation is actually wired
-    ///spongebob_movie.wav  busy_restaurant_sound.wav
 
-
-
+    // OMI logo and Detected Sounds icon and text
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFFF3F8F4))
     ) {
-
         Text(
             text = "OMI",
             color = Color(0xFF334E7D),
@@ -98,7 +82,6 @@ fun HomeScreen(
                 .fillMaxWidth()
                 .padding(top = 40.dp, bottom = 8.dp)
         )
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -111,35 +94,43 @@ fun HomeScreen(
                 contentDescription = "Detected sounds",
                 tint = Color(0xFF7C8494)
             )
-
             Text(
                 text = "Detected sounds",
                 color = Color(0xFF7C8494),
                 fontSize = 18.sp
             )
         }
-
         TrackListScreen(
             viewModel = viewModel
         )
 
-        // temporary test audio player
+        // Audio player controls
+        // combined play and pause button into one, and it switches state based on isPlaying
+        // added a restart button as play was restarting to start before
         Row(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(top = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Button(onClick = { viewModel.play() }) {
-                Text("Play")
+            Button(onClick = {
+                if (isPlaying) {
+                    viewModel.pause()
+                } else {
+                    viewModel.play()
+                }
+                isPlaying = !isPlaying }) {
+                Text(if (isPlaying) "Pause" else "Play")
             }
-            Button(onClick = { viewModel.pause() }) {
-                Text("Pause")
+            Button(onClick = {
+                viewModel.restart()
+                isPlaying = true
+            }) {
+                Text("Restart")
             }
         }
-        // will replace with actual
 
-
+    //  Record button
         Button(
             onClick = { isRecording = !isRecording },
             modifier = Modifier
@@ -161,18 +152,16 @@ fun HomeScreen(
                     Icons.Default.Mic,
                 contentDescription = null
             )
-
             Text(
                 text = if (isRecording) "Stop Recording" else "Start Recording",
                 fontSize = 16.sp,
                 modifier = Modifier.padding(vertical = 6.dp)
             )
         }
-
-
     }
 }
 
+// Android Studio preview only
 @Preview(showBackground = true)
 @Composable
 fun HomeScreenPreview() {
