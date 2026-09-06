@@ -1,4 +1,5 @@
 package com.example.omi.ui
+
 import android.app.Application
 import com.example.omi.domain.CategoryScore
 import androidx.compose.foundation.background
@@ -26,33 +27,22 @@ import com.example.omi.ui.volume.TrackListScreen
 import com.example.omi.ui.theme.OMITheme
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
-
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
-import java.io.File
-
-
 import androidx.compose.foundation.shape.RoundedCornerShape
-
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
-
-import androidx.compose.ui.platform.LocalContext
 import com.example.omi.AudioRecorder
 import com.example.omi.data.FileAudioClassifier
 import com.example.omi.reduceSampleRate
-
-
-
 
 @Composable
 fun HomeScreen(
