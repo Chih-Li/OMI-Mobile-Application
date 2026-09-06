@@ -10,8 +10,10 @@ import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
+import java.math.BigInteger
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.concurrent.thread
@@ -79,19 +81,14 @@ fun audioPlayer(wavFile: File, context: Context): ExoPlayer {
 
 // Resamples to reduce sample rate by factor. For example
 // original sample rate: 32000, factor: 2, new sample rate: 32000/2 = 16000.
-// If outputFile is null then stores resampled data in wavFile.
-fun reduceSampleRate(wavFile: File, factor: Int, outputFile: File? = null) {
-    val out = outputFile?:wavFile
-    val inputAccessor = RandomAccessFile(wavFile, "r")
-    inputAccessor.seek(WAV_AUDIO_ENCODING_BYTE_POSITION.toLong())
-    val audioEncoding = inputAccessor.readInt() / 8
-    inputAccessor.seek(WAV_SAMPLE_RATE_BYTE_POSITION.toLong())
-    val sampleRate = inputAccessor.readInt()
+fun reduceSampleRate(wavFile: File, factor: Int, outputFile: File) {
+    val sampleRate = getSampleRate(wavFile)
+    val audioEncoding = getAudioEncoding(wavFile)
 
-    inputAccessor.seek(WAV_HEADER_LENGTH.toLong())
-    val outputStream = FileOutputStream(out)
+    val outputStream = FileOutputStream(outputFile)
     outputStream.write(ByteArray(WAV_HEADER_LENGTH))
     val buffer = ByteArray(audioEncoding)
+    val inputAccessor = RandomAccessFile(wavFile, "r")
     for (pos in WAV_HEADER_LENGTH..(inputAccessor.length() - audioEncoding) step (factor * audioEncoding).toLong()) {
         inputAccessor.seek(pos)
         inputAccessor.read(buffer, 0, audioEncoding)
@@ -100,7 +97,78 @@ fun reduceSampleRate(wavFile: File, factor: Int, outputFile: File? = null) {
 
     inputAccessor.close()
     outputStream.close()
-    writeWavHeader(out, sampleRate / factor, audioEncoding)
+    writeWavHeader(outputFile, sampleRate / factor, audioEncoding)
+}
+
+// Combines different audio tracks into one file.
+// Each file should have same length, sample rate, audio encoding.
+fun combineAudio(outputFile: File, vararg wavFiles: File): File {
+    val inputStreams = wavFiles.map { FileInputStream(it) }
+    inputStreams.forEach { it.skip(WAV_HEADER_LENGTH.toLong()) }
+    val audioEncoding = getAudioEncoding(wavFiles[0])
+    val audioLength = wavFiles[0].length() - WAV_HEADER_LENGTH
+    val outputStream = FileOutputStream(outputFile)
+    outputStream.write(ByteArray(WAV_HEADER_LENGTH))
+    for (i in 1..audioLength / audioEncoding) {
+        val amplitudes = inputStreams.map {
+            BigInteger(it.readNBytes(audioEncoding).apply {
+                reverse()
+            })
+        }
+        val totalAmplitude = amplitudes.reduce { total, value -> total + value }
+        val paddingValue = if (totalAmplitude.signum() == -1) 1 else 0
+        val amplitudeLittleEndian = ByteArray(audioEncoding) { paddingValue.toByte() }
+        val amplitudeBigEndian = totalAmplitude.toByteArray()
+        amplitudeBigEndian.copyInto(
+            amplitudeLittleEndian, audioEncoding - amplitudeBigEndian.size
+        )
+        amplitudeLittleEndian.reverse()
+        outputStream.write(amplitudeLittleEndian)
+    }
+    inputStreams.forEach { it.close() }
+    outputStream.close()
+
+    writeWavHeader(outputFile, getSampleRate(wavFiles[0]), audioEncoding)
+    return outputFile
+}
+
+// Scales audio track volume by factor
+fun scaleAudio(wavFile: File, factor: Int, outputFile: File): File {
+    val audioEncoding = getAudioEncoding(wavFile)
+    val audioLength = wavFile.length() - WAV_HEADER_LENGTH
+    val inputStream = FileInputStream(wavFile)
+    inputStream.skip(WAV_HEADER_LENGTH.toLong())
+    val outputStream = FileOutputStream(outputFile)
+    outputStream.write(ByteArray(WAV_HEADER_LENGTH))
+    for (i in 1..audioLength / audioEncoding) {
+        val amplitude = BigInteger(inputStream.readNBytes(audioEncoding).apply { reversed() })
+        val scaledAmplitude = factor.toBigInteger() * amplitude
+        val paddingValue = if (scaledAmplitude.signum() == -1) 1 else 0
+        val amplitudeLittleEndian = ByteArray(audioEncoding) { paddingValue.toByte() }
+        val amplitudeBigEndian = scaledAmplitude.toByteArray()
+        amplitudeBigEndian.copyInto(
+            amplitudeLittleEndian, audioEncoding - amplitudeBigEndian.size
+        )
+        amplitudeLittleEndian.reverse()
+        outputStream.write(amplitudeLittleEndian)
+    }
+    inputStream.close()
+    outputStream.close()
+
+    writeWavHeader(outputFile, getSampleRate(wavFile), audioEncoding)
+    return outputFile
+}
+
+private fun getSampleRate(wavFile: File): Int {
+    val accessor = RandomAccessFile(wavFile, "r")
+    accessor.seek(WAV_SAMPLE_RATE_BYTE_POSITION.toLong())
+    return accessor.readInt()
+}
+
+private fun getAudioEncoding(wavFile: File): Int {
+    val accessor = RandomAccessFile(wavFile, "r")
+    accessor.seek(WAV_AUDIO_ENCODING_BYTE_POSITION.toLong())
+    return accessor.readInt() / 8
 }
 
 private fun writeWavHeader(outputFile: File, sampleRate: Int, audioEncoding: Int) {
