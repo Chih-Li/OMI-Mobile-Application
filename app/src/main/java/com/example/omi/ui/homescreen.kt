@@ -30,9 +30,9 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
+import java.io.File
 
 
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +40,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ButtonDefaults
+
+import androidx.compose.ui.platform.LocalContext
+import com.example.omi.AudioRecorder
+import com.example.omi.data.FileAudioClassifier
+import com.example.omi.reduceSampleRate
+
 
 
 
@@ -49,6 +55,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     var isRecording by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var audioRecorder by remember { mutableStateOf<AudioRecorder?>(null) }
 
     Column(
         modifier = modifier
@@ -93,7 +101,39 @@ fun HomeScreen(
         )
 
         Button(
-            onClick = { isRecording = !isRecording },
+            onClick = { if (isRecording){
+                // Stop recording
+                val outputaudio = audioRecorder!!.stopRecording()
+
+                val reducedFile = File(
+                    context.cacheDir,
+                    "reduced_file.wav"
+                )
+
+                reduceSampleRate(outputaudio, 2, outputFile = reducedFile)
+
+                //Yamnet
+                val classifier = FileAudioClassifier(
+                    audioFile = reducedFile,
+                    context = context
+                )
+                val result = classifier.classify()
+
+                //
+
+                audioRecorder = null
+
+
+            }
+            else{
+                // Start recording
+                val toOutputFile = File(context.cacheDir, "recording.wav")
+                audioRecorder = AudioRecorder(sampleRate = 32000, outputFile = toOutputFile)
+
+                }
+
+
+                isRecording = !isRecording },
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(top = 24.dp)
@@ -115,7 +155,7 @@ fun HomeScreen(
             )
 
             Text(
-                text = if (isRecording) "Stop Recording" else "Start Recording",
+                text = if (isRecording) "Stop monitoring" else "Start monitoring",
                 fontSize = 16.sp,
                 modifier = Modifier.padding(vertical = 6.dp)
             )
