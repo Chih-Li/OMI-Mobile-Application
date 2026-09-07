@@ -9,6 +9,15 @@ from AudioSep.pipeline import build_audiosep, separate_audio
 
 app = FastAPI()
 
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+print(f"Using device: {device}")
+
+model = build_audiosep(
+    config_yaml="AudioSep/config/audiosep_base.yaml",
+    checkpoint_path="AudioSep/checkpoint/audiosep_base_4M_steps.ckpt",
+    device=device,
+)
+
 
 @app.websocket("/audio_transfer")
 async def audio_transfer(websocket: WebSocket):
@@ -21,14 +30,6 @@ async def audio_transfer(websocket: WebSocket):
             categories: list[str] = data["categories"]
             pcm_audio: str = data["pcm_audio"]
 
-            device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-            print(f"Using device: {device}")
-
-            model = build_audiosep(
-                config_yaml="AudioSep/config/audiosep_base.yaml",
-                checkpoint_path="AudioSep/checkpoint/audiosep_base_4M_steps.ckpt",
-                device=device,
-            )
             output = {}
             for category in categories:
                 audio_output = BytesIO()
