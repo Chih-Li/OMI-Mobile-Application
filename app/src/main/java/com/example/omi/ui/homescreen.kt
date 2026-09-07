@@ -1,4 +1,6 @@
 package com.example.omi.ui
+
+import android.app.Application
 import com.example.omi.domain.CategoryScore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -40,10 +42,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ButtonDefaults
-
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import java.io.File
 import com.example.omi.AudioRecorder
 import com.example.omi.data.FileAudioClassifier
+import com.example.omi.domain.SpeechSeparator
 import com.example.omi.reduceSampleRate
 
 
@@ -55,6 +59,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     var isRecording by remember { mutableStateOf(false) }
+    var isPlaying by remember { mutableStateOf(false) } // for the play pause feature
+
     val context = LocalContext.current
     var audioRecorder by remember { mutableStateOf<AudioRecorder?>(null) }
 
@@ -100,6 +106,33 @@ fun HomeScreen(
             viewModel = viewModel
         )
 
+        // Audio player controls
+        // combined play and pause button into one, and it switches state based on isPlaying
+        // added a restart button as play was restarting to start before
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Button(onClick = {
+                if (isPlaying) {
+                    viewModel.pause()
+                } else {
+                    viewModel.play()
+                }
+                isPlaying = !isPlaying }) {
+                Text(if (isPlaying) "Pause" else "Play")
+            }
+            Button(onClick = {
+                viewModel.restart()
+                isPlaying = true
+            }) {
+                Text("Restart")
+            }
+        }
+
+    //  Record button
         Button(
             onClick = { if (isRecording){
                 // Stop recording
@@ -119,7 +152,24 @@ fun HomeScreen(
                 )
                 val result = classifier.classify()
 
-                //
+                // Audio sep
+                // Create output file
+                val sep_file = File(context.cacheDir, "sep_file.wav")
+
+                val model_file = File(context.cacheDir, "sep_file.wav")
+
+                val audio_sep = SpeechSeparator(model_file, sep_file)
+
+                // List of
+                val list_sound_track = audio_sep.separateAudioClasses(outputaudio, listOf())
+
+
+
+
+
+
+
+
 
                 audioRecorder = null
 
