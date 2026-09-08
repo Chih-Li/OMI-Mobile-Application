@@ -27,20 +27,25 @@ import com.example.omi.ui.volume.TrackListScreen
 import com.example.omi.ui.theme.OMITheme
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
+
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
+import java.io.File
+
+
 import androidx.compose.foundation.shape.RoundedCornerShape
+
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.platform.LocalContext
-import java.io.File
 import com.example.omi.AudioRecorder
 import com.example.omi.data.FileAudioClassifier
+import com.example.omi.domain.SpeechSeparator
 import com.example.omi.reduceSampleRate
 import android.Manifest
 import android.content.pm.PackageManager
@@ -53,6 +58,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.example.omi.domain.is_significant
 import com.example.omi.domain.is_secondary
+
+import android.util.Log
+import com.example.omi.data.AudioPipelineFactory
+import com.example.omi.data.AudioWebSocketManager
+
+
+
+
 @Composable
 fun HomeScreen(
     viewModel: VolumeControlViewModel,
@@ -88,12 +101,12 @@ fun HomeScreen(
     // ^TEMPORARY - Delete this line and the private function loadTestTracks once real recording is done
     // Record - yamnet -> Leo's part which then calls viewModel.loadTracks(...) assuming youll make a separate task to combine all this
 
-    // OMI logo and Detected Sounds icon and text
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFFF3F8F4))
     ) {
+
         Text(
             text = "OMI",
             color = Color(0xFF334E7D),
@@ -105,6 +118,7 @@ fun HomeScreen(
                 .fillMaxWidth()
                 .padding(top = 40.dp, bottom = 8.dp)
         )
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -117,12 +131,14 @@ fun HomeScreen(
                 contentDescription = "Detected sounds",
                 tint = Color(0xFF7C8494)
             )
+
             Text(
                 text = "Detected sounds",
                 color = Color(0xFF7C8494),
                 fontSize = 18.sp
             )
         }
+
         TrackListScreen(
             viewModel = viewModel
         )
@@ -159,11 +175,11 @@ fun HomeScreen(
                 // Stop recording
 
                 // Actual code uncomment when actual use
-//              val outputaudio = audioRecorder!!.stopRecording()
+                val outputaudio = audioRecorder!!.stopRecording()
 
                 // Test code to test yamnet on a wav file
-                audioRecorder!!.stopRecording()
-                val outputaudio = getTestAudioFile(context) // TEMPORARY: use test file instead of mic input
+//                 audioRecorder!!.stopRecording()
+//                 val outputaudio = getTestAudioFile(context) // TEMPORARY: use test file instead of mic input
 
                 audioRecorder = null
                 isRecording = false
@@ -173,20 +189,33 @@ fun HomeScreen(
                         val reducedFile = File(context.cacheDir, "reduced_file.wav")
                         reduceSampleRate(outputaudio, 2, outputFile = reducedFile)
 
-                        //Goes through Yamnet
-                        val classifier = FileAudioClassifier(audioFile = reducedFile, context = context)
-                        val result = classifier.classify()
+                //Yamnet
+                val classifier = FileAudioClassifier(
+                    audioFile = reducedFile,
+                    context = context
+                )
+                val result = classifier.classify()
+                //categoryScore object list
+                val categories = result.categories.map {
+                    it.label
+                }
 
-                        //Takes significant and secondary results
-                        val meaningfulCategories = result.categories.filter { is_significant(it) || is_secondary(it) }
+                // Audio sep
+                val categoryscores = mutableMapOf<String, CategoryScore>()
 
-                        // maps to Sound Track class
-                        meaningfulCategories.mapIndexed { index, categoryScore ->
-                            SoundTrack(id = index.toString(), categoryScore = categoryScore, audio = reducedFile)
-                        }
-                    }
-                    // loads into slider UI
-                    viewModel.loadTracks(tracks)
+                for (category in result.categories){
+                    categoryscores[category.label] = category
+                }
+
+                val socketManager = AudioWebSocketManager(
+                    AudioPipelineFactory(categoryscores, viewModel, context)::processSeparatedAudio,
+                    { status -> Unit },
+                    )
+
+                socketManager.sendAudioForSeparation(
+                    wavBytes = outputaudio.readBytes(),
+                    categories = categories
+                )
                 }
             }
             else{
@@ -218,14 +247,13 @@ fun HomeScreen(
                     Icons.Default.Mic,
                 contentDescription = null
             )
+
             Text(
                 text = if (isRecording) "Stop monitoring" else "Start monitoring",
                 fontSize = 16.sp,
                 modifier = Modifier.padding(vertical = 6.dp)
             )
         }
-    }
-}
 
 // TEMPORARY-Delete Mathew recording/classification/separation is actually wired
 //private fun loadTestTracks(viewModel: VolumeControlViewModel, context: android.content.Context) {
@@ -239,29 +267,33 @@ fun HomeScreen(
 
 // TEMPORARY - copies a test WAV out of assets so we can test classify with real audio while the
 // emulator mic isn't working. Delete this once mic input works or once testing on a real device.
-private fun getTestAudioFile(context: android.content.Context): File {
-    val testFile = File(context.cacheDir, "test_audio.wav")
-    context.assets.open("test_audio.wav").use { input ->
-        testFile.outputStream().use { output -> input.copyTo(output) }
-    }
-    return testFile
-}
+// private fun getTestAudioFile(context: android.content.Context): File {
+//     val testFile = File(context.cacheDir, "test_audio.wav")
+//     context.assets.open("test_audio.wav").use { input ->
+//         testFile.outputStream().use { output -> input.copyTo(output) }
+//     }
+//     return testFile
+// }
 
 
 
 
 // Android Studio preview only of slider ui
+
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 fun HomeScreenPreview() {
-    val context = LocalContext.current
+
     val fakeViewModel = remember {
-        VolumeControlViewModel(context.applicationContext as Application).apply {
+        VolumeControlViewModel().apply {
             loadTracks(
                 listOf(
-                    SoundTrack(id = "1", categoryScore = CategoryScore("Speech", 0.87f), audio = File("fake/speech.wav")),
-                    SoundTrack(id = "2", categoryScore = CategoryScore("Dog Barking", 0.56f), audio = File("fake/dog.wav")),
-                    SoundTrack(id = "3", categoryScore = CategoryScore("Cat Meowing", 0.99f), audio = File("fake/cat.wav")),
+                    SoundTrack(id = "1", categoryScore  = CategoryScore(label = "Speech", score = 0.87f)),
+                    SoundTrack(id = "2", categoryScore = CategoryScore("Dog Barking", score = 0.56f)),
+                    SoundTrack(id = "3", categoryScore = CategoryScore("Cat Meowing", score = 0.99f))
                 )
             )
         }
@@ -272,4 +304,4 @@ fun HomeScreenPreview() {
             viewModel = fakeViewModel
         )
     }
-}
+} */
