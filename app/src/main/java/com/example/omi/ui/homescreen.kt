@@ -85,7 +85,8 @@ fun HomeScreen(
     var hasRecordPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
-                context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                context, Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
         )
     }
 
@@ -93,7 +94,6 @@ fun HomeScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted -> hasRecordPermission = granted }
-
 
 
     // TEMPORARY Tian - Used for testing audio playback. Manually loading tracks to verify real playback
@@ -158,7 +158,8 @@ fun HomeScreen(
                 } else {
                     viewModel.play()
                 }
-                isPlaying = !isPlaying }) {
+                isPlaying = !isPlaying
+            }) {
                 Text(if (isPlaying) "Pause" else "Play")
             }
             Button(onClick = {
@@ -169,65 +170,71 @@ fun HomeScreen(
             }
         }
 
-    //  Record button - starts recording and when finished it runs  yamnet and meaningful categories and reutuns it as a list of SoundTracks
+        //  Record button - starts recording and when finished it runs  yamnet and meaningful categories and reutuns it as a list of SoundTracks
         Button(
-            onClick = { if (isRecording){
-                // Stop recording
+            onClick = {
+                if (isRecording) {
+                    // Stop recording
 
-                // Actual code uncomment when actual use
-                val outputaudio = audioRecorder!!.stopRecording()
+                    // Actual code uncomment when actual use
+                    val outputaudio = audioRecorder!!.stopRecording()
 
-                // Test code to test yamnet on a wav file
+                    // Test code to test yamnet on a wav file
 //                 audioRecorder!!.stopRecording()
 //                 val outputaudio = getTestAudioFile(context) // TEMPORARY: use test file instead of mic input
 
-                audioRecorder = null
-                isRecording = false
+                    audioRecorder = null
+                    isRecording = false
 
-                coroutineScope.launch {
-                    val tracks = withContext(Dispatchers.Default) {
-                        val reducedFile = File(context.cacheDir, "reduced_file.wav")
-                        reduceSampleRate(outputaudio, 2, outputFile = reducedFile)
+                    coroutineScope.launch {
+                        withContext(Dispatchers.Default) {
+                            val reducedFile = File(context.cacheDir, "reduced_file.wav")
+                            reduceSampleRate(outputaudio, 2, outputFile = reducedFile)
 
-                //Yamnet
-                val classifier = FileAudioClassifier(
-                    audioFile = reducedFile,
-                    context = context
-                )
-                val result = classifier.classify()
-                //categoryScore object list
-                val categories = result.categories.map {
-                    it.label
-                }
+                    //Yamnet
+                            val classifier = FileAudioClassifier(
+                                audioFile = reducedFile,
+                                context = context
+                            )
+                            val result = classifier.classify()
+                    //categoryScore object list
+                            val categories = result.categories.map {
+                                it.label
+                            }
 
-                // Audio sep
-                val categoryscores = mutableMapOf<String, CategoryScore>()
+                    // Audio sep
+                            val categoryscores = mutableMapOf<String, CategoryScore>()
 
-                for (category in result.categories){
-                    categoryscores[category.label] = category
-                }
+                            for (category in result.categories) {
+                                categoryscores[category.label] = category
+                            }
 
-                val socketManager = AudioWebSocketManager(
-                    AudioPipelineFactory(categoryscores, viewModel, context)::processSeparatedAudio,
-                    { status -> Unit },
-                    )
+                            val socketManager = AudioWebSocketManager(
+                                AudioPipelineFactory(
+                                    categoryscores,
+                                    viewModel,
+                                    context
+                                )::processSeparatedAudio,
+                                { status -> Unit },
+                           )
 
-                socketManager.sendAudioForSeparation(
-                    wavBytes = outputaudio.readBytes(),
-                    categories = categories
-                )
-                }
-            }
-            else{
-                if (!hasRecordPermission) {
-                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) //launches permission requester
+                            socketManager.sendAudioForSeparation(
+                                wavBytes = outputaudio.readBytes(),
+                                categories = categories
+                            )
+                        }
+                    }
                 } else {
-                    // Start recording
-                    val toOutputFile = File(context.cacheDir, "recording.wav")
-                    audioRecorder = AudioRecorder(sampleRate = 32000, outputFile = toOutputFile)
-                    isRecording = true
+                    if (!hasRecordPermission) {
+                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) //launches permission requester
+                    } else {
+                        // Start recording
+                        val toOutputFile = File(context.cacheDir, "recording.wav")
+                        audioRecorder = AudioRecorder(sampleRate = 32000, outputFile = toOutputFile)
+                        isRecording = true
+                    }
                 }
-                } },
+            },
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(top = 24.dp)
@@ -239,7 +246,8 @@ fun HomeScreen(
                 else
                     Color(0xFF4F659A)
             )
-        ) {
+        )
+        {
             Icon(
                 imageVector = if (isRecording)
                     Icons.Default.Stop
@@ -254,6 +262,8 @@ fun HomeScreen(
                 modifier = Modifier.padding(vertical = 6.dp)
             )
         }
+    }
+}
 
 // TEMPORARY-Delete Mathew recording/classification/separation is actually wired
 //private fun loadTestTracks(viewModel: VolumeControlViewModel, context: android.content.Context) {
@@ -279,7 +289,7 @@ fun HomeScreen(
 
 
 // Android Studio preview only of slider ui
-
+/*
     }
 }
 
