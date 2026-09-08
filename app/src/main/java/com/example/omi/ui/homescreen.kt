@@ -42,12 +42,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import com.example.omi.AudioRecorder
 import com.example.omi.data.FileAudioClassifier
 import com.example.omi.domain.SpeechSeparator
 import com.example.omi.reduceSampleRate
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.example.omi.domain.is_significant
+import com.example.omi.domain.is_secondary
 
 import android.util.Log
 import com.example.omi.data.AudioPipelineFactory
@@ -63,10 +73,33 @@ fun HomeScreen(
 ) {
     var isRecording by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) } // for the play pause feature
+    val coroutineScope = rememberCoroutineScope()
+//    Scope was tied to screens lifetime so it kept crashing cause it was taking too long
+//    launch a coroutine so it doesn't suspend the ui and let the code run in background
 
     val context = LocalContext.current
     var audioRecorder by remember { mutableStateOf<AudioRecorder?>(null) }
 
+
+    // Checks if app has mic permission
+    var hasRecordPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    //Builds the permission launcher and sets what happens when it finishes
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted -> hasRecordPermission = granted }
+
+
+
+    // TEMPORARY Tian - Used for testing audio playback. Manually loading tracks to verify real playback
+//    LaunchedEffect(Unit) { loadTestTracks(viewModel, context) }
+    // ^TEMPORARY - Delete this line and the private function loadTestTracks once real recording is done
+    // Record - yamnet -> Leo's part which then calls viewModel.loadTracks(...) assuming youll make a separate task to combine all this
 
     Column(
         modifier = modifier
@@ -136,19 +169,25 @@ fun HomeScreen(
             }
         }
 
-    //  Record button
+    //  Record button - starts recording and when finished it runs  yamnet and meaningful categories and reutuns it as a list of SoundTracks
         Button(
             onClick = { if (isRecording){
                 // Stop recording
-                val outputaudio = audioRecorder!!.stopRecording()
 
-                val reducedFile = File(
-                    context.cacheDir,
-                    "reduced_file.wav"
-                )
+                // Actual code uncomment when actual use
+//              val outputaudio = audioRecorder!!.stopRecording()
 
-                reduceSampleRate(outputaudio, 2, outputFile = reducedFile)
+                // Test code to test yamnet on a wav file
+                audioRecorder!!.stopRecording()
+                val outputaudio = getTestAudioFile(context) // TEMPORARY: use test file instead of mic input
 
+                audioRecorder = null
+                isRecording = false
+
+                coroutineScope.launch {
+                    val tracks = withContext(Dispatchers.Default) {
+                        val reducedFile = File(context.cacheDir, "reduced_file.wav")
+                        reduceSampleRate(outputaudio, 2, outputFile = reducedFile)
                 //Yamnet
                 val classifier = FileAudioClassifier(
                     audioFile = reducedFile,
@@ -177,19 +216,32 @@ fun HomeScreen(
                     categories = categories
                 )
 
-                audioRecorder = null
+                        //Goes through Yamnet
+                        val classifier = FileAudioClassifier(audioFile = reducedFile, context = context)
+                        val result = classifier.classify()
 
+                        //Takes significant and secondary results
+                        val meaningfulCategories = result.categories.filter { is_significant(it) || is_secondary(it) }
 
+                        // maps to Sound Track class
+                        meaningfulCategories.mapIndexed { index, categoryScore ->
+                            SoundTrack(id = index.toString(), categoryScore = categoryScore, audio = reducedFile)
+                        }
+                    }
+                    // loads into slider UI
+                    viewModel.loadTracks(tracks)
+                }
             }
             else{
-                // Start recording
-                val toOutputFile = File(context.cacheDir, "recording.wav")
-                audioRecorder = AudioRecorder(sampleRate = 32000, outputFile = toOutputFile)
-
+                if (!hasRecordPermission) {
+                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) //launches permission requester
+                } else {
+                    // Start recording
+                    val toOutputFile = File(context.cacheDir, "recording.wav")
+                    audioRecorder = AudioRecorder(sampleRate = 32000, outputFile = toOutputFile)
+                    isRecording = true
                 }
-
-
-                isRecording = !isRecording },
+                } },
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(top = 24.dp)
@@ -217,11 +269,26 @@ fun HomeScreen(
             )
         }
 
-
-    }
+// TEMPORARY-Delete Mathew recording/classification/separation is actually wired
+private fun loadTestTracks(viewModel: VolumeControlViewModel, context: android.content.Context) {
+   viewModel.loadTracks(
+       listOf(SoundTrack(id = "1", categoryScore = CategoryScore("Bird", 1.0f), audio = File(context.filesDir, "bird in park sound.wav")),
+           SoundTrack(id = "2", categoryScore = CategoryScore("Restaurant", 1.0f), audio = File(context.filesDir, "busy_restaurant_sound.wav")),
+           SoundTrack(id = "3", categoryScore = CategoryScore("Spongebob Movie", 1.0f), audio = File(context.filesDir, "spongebob_movie.wav"))
+       )
+   )
 }
 
-/*
+// TEMPORARY - copies a test WAV out of assets so we can test classify with real audio while the
+// emulator mic isn't working. Delete this once mic input works or once testing on a real device.
+// private fun getTestAudioFile(context: android.content.Context): File {
+//     val testFile = File(context.cacheDir, "test_audio.wav")
+//     context.assets.open("test_audio.wav").use { input ->
+//         testFile.outputStream().use { output -> input.copyTo(output) }
+//     }
+//     return testFile
+// }
+
 @Preview(showBackground = true)
 @Composable
 fun HomeScreenPreview() {
