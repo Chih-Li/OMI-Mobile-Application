@@ -55,6 +55,7 @@ dependencies {
     implementation(libs.onnxruntime.android)
     testImplementation(libs.onnxruntime)
     implementation("androidx.media3:media3-exoplayer:1.11.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0") // websocket (OKHttp) dependency
 
     // Tian added for volune up and down icons
     implementation(libs.androidx.compose.material.icons.core)
