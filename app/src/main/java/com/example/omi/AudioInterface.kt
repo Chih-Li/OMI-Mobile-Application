@@ -18,6 +18,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.concurrent.thread
 
+
 private const val WAV_HEADER_LENGTH = 44
 private const val WAV_AUDIO_ENCODING_BYTE_POSITION = 16
 private const val WAV_SAMPLE_RATE_BYTE_POSITION = 24
@@ -159,18 +160,45 @@ fun scaleAudio(wavFile: File, factor: Int, outputFile: File): File {
     return outputFile
 }
 
+// Lucas' written code
+//private fun getSampleRate(wavFile: File): Int {
+//    val accessor = RandomAccessFile(wavFile, "r")
+//    accessor.seek(WAV_SAMPLE_RATE_BYTE_POSITION.toLong())
+//    return accessor.readInt()
+//}
+
+//private fun getAudioEncoding(wavFile: File): Int {
+//    val accessor = RandomAccessFile(wavFile, "r")
+//    accessor.seek(WAV_AUDIO_ENCODING_BYTE_POSITION.toLong())
+//    return accessor.readInt() / 8
+//}
+
+
+// Tian: - I'm getting just a silent audio file and track when using the above code
+// RandomAccessFile.readInt() reads big-endian, but WAV header fields
+// are little-endian per the file format spec. So it was just reading it
+// backwards so it corrupted the file and returned silence
+// The fix is to read the raw bytes and then wrap them in a little endian bytebuffer
+
 private fun getSampleRate(wavFile: File): Int {
     val accessor = RandomAccessFile(wavFile, "r")
     accessor.seek(WAV_SAMPLE_RATE_BYTE_POSITION.toLong())
-    return accessor.readInt()
+    // split the .readInt() as it uses big endian
+    val bytes = ByteArray(4)
+    accessor.readFully(bytes) // reads 4 bytes from the cursor
+    accessor.close()
+    return ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).int // treats it as little endian
 }
 
 private fun getAudioEncoding(wavFile: File): Int {
     val accessor = RandomAccessFile(wavFile, "r")
     accessor.seek(WAV_AUDIO_ENCODING_BYTE_POSITION.toLong())
-    return accessor.readInt() / 8
+    // split the .readInt() as it uses big endian
+    val bytes = ByteArray(4)
+    accessor.readFully(bytes) // reads 4 bytes from the cursor
+    accessor.close()
+    return ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).int / 8 // treats it as little endian
 }
-
 private fun writeWavHeader(outputFile: File, sampleRate: Int, audioEncoding: Int) {
     val totalAudioLength = outputFile.length() - WAV_HEADER_LENGTH
     val totalDataLength = totalAudioLength + 36
@@ -189,7 +217,14 @@ private fun writeWavHeader(outputFile: File, sampleRate: Int, audioEncoding: Int
         putInt(sampleRate)
         putInt(byteRate)
         putShort((channels * audioEncoding).toShort())
-        putShort((audioEncoding * 2).toShort())
+
+//      Tian: When using Lucas' code the audio would recognize its speech, but it wouldn't play anything
+//      Bits per sample should be audioEncoding * 8 as bytes to bits. 1 byte to 8 bits not * 2.
+//      It wrote 4 instead of 16 for standard 16-bit audio
+
+//      putShort((audioEncoding * 2).toShort()) //- Lucas' one
+        putShort((audioEncoding * 8).toShort())   // tian changed
+
         put("data".toByteArray())
         putInt(totalAudioLength.toInt())
     }.array()
