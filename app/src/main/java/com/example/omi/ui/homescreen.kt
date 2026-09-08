@@ -44,11 +44,14 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
-import java.io.File
 import com.example.omi.AudioRecorder
 import com.example.omi.data.FileAudioClassifier
 import com.example.omi.domain.SpeechSeparator
 import com.example.omi.reduceSampleRate
+
+import android.util.Log
+import com.example.omi.data.AudioPipelineFactory
+import com.example.omi.data.AudioWebSocketManager
 
 
 
@@ -63,6 +66,7 @@ fun HomeScreen(
 
     val context = LocalContext.current
     var audioRecorder by remember { mutableStateOf<AudioRecorder?>(null) }
+
 
     Column(
         modifier = modifier
@@ -151,25 +155,28 @@ fun HomeScreen(
                     context = context
                 )
                 val result = classifier.classify()
+                //categoryScore object list
+                val categories = result.categories.map {
+                    it.label
+                }
+
 
                 // Audio sep
-                // Create output file
-                val sep_file = File(context.cacheDir, "sep_file.wav")
+                val categoryscores = mutableMapOf<String, CategoryScore>()
 
-                val model_file = File(context.cacheDir, "sep_file.wav")
+                for (category in result.categories){
+                    categoryscores[category.label] = category
+                }
 
-                val audio_sep = SpeechSeparator(model_file, sep_file)
+                val socketManager = AudioWebSocketManager(
+                    AudioPipelineFactory(categoryscores, viewModel, context)::processSeparatedAudio,
+                    { status -> Unit },
+                    )
 
-                // List of
-                val list_sound_track = audio_sep.separateAudioClasses(outputaudio, listOf())
-
-
-
-
-
-
-
-
+                socketManager.sendAudioForSeparation(
+                    wavBytes = outputaudio.readBytes(),
+                    categories = categories
+                )
 
                 audioRecorder = null
 
@@ -215,6 +222,7 @@ fun HomeScreen(
     }
 }
 
+/*
 @Preview(showBackground = true)
 @Composable
 fun HomeScreenPreview() {
@@ -236,4 +244,4 @@ fun HomeScreenPreview() {
             viewModel = fakeViewModel
         )
     }
-}
+} */
