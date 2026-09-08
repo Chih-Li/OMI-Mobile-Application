@@ -52,9 +52,7 @@ class AudioPipelineFactory(val categoryScores: Map<String, CategoryScore>, val v
             writer.write(pair.value)
             writer.close()
             soundTracks.add(SoundTrack("1", categoryScores[pair.key]!!, wavFile))
-
         }
         viewModel.loadTracks(soundTracks)
     }
-
 }

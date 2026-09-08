@@ -160,7 +160,6 @@ fun HomeScreen(
                     it.label
                 }
 
-
                 // Audio sep
                 val categoryscores = mutableMapOf<String, CategoryScore>()
 
