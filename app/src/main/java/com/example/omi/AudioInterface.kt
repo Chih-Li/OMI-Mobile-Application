@@ -194,10 +194,10 @@ private fun getAudioEncoding(wavFile: File): Int {
     val accessor = RandomAccessFile(wavFile, "r")
     accessor.seek(WAV_AUDIO_ENCODING_BYTE_POSITION.toLong())
     // split the .readInt() as it uses big endian
-    val bytes = ByteArray(4)
+    val bytes = ByteArray(2)
     accessor.readFully(bytes) // reads 4 bytes from the cursor
     accessor.close()
-    return ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).int / 8 // treats it as little endian
+    return ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).short / 8 // treats it as little endian
 }
 private fun writeWavHeader(outputFile: File, sampleRate: Int, audioEncoding: Int) {
     val totalAudioLength = outputFile.length() - WAV_HEADER_LENGTH
