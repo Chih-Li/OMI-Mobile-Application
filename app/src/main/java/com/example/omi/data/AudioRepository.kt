@@ -51,11 +51,11 @@ class AudioPipelineFactory(val categoryScores: Map<String, CategoryScore>, val v
     fun processSeparatedAudio(audioTracks: Map<String, ByteArray>) {
         val soundTracks = mutableListOf<SoundTrack>()
         for (pair in audioTracks){
-            val wavFile = File(context.cacheDir, $"{pair.key}.wav")
+            val wavFile = File(context.cacheDir, "${pair.key}.wav")
             val writer = FileOutputStream(wavFile)
             writer.write(pair.value)
             writer.close()
-            soundTracks.add(SoundTrack("1", categoryScores[pair.key]!!, wavFile))
+            soundTracks.add(SoundTrack(pair.key, categoryScores[pair.key]!!, wavFile))
         }
         CoroutineScope(SupervisorJob()).launch(Dispatchers.Main) {
             viewModel.loadTracks(soundTracks)
