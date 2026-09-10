@@ -20,7 +20,7 @@ import kotlin.concurrent.thread
 
 
 private const val WAV_HEADER_LENGTH = 44
-private const val WAV_AUDIO_ENCODING_BYTE_POSITION = 16
+private const val WAV_AUDIO_ENCODING_BYTE_POSITION = 34
 private const val WAV_SAMPLE_RATE_BYTE_POSITION = 24
 
 // Construct to start recording. Provide sample rate and output file to store recorded audio.
@@ -211,7 +211,7 @@ private fun writeWavHeader(outputFile: File, sampleRate: Int, audioEncoding: Int
         putInt(totalDataLength.toInt())
         put("WAVE".toByteArray())
         put("fmt ".toByteArray())
-        putInt(audioEncoding * 8)
+        putInt(16)
         putShort(1.toShort())
         putShort(channels.toShort())
         putInt(sampleRate)
