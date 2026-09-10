@@ -9,6 +9,7 @@ import android.os.Process
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.util.EventLogger
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -73,6 +74,7 @@ class AudioRecorder(val sampleRate: Int, val outputFile: File) {
 // Returns an ExoPlayer instance which will play the sound in the audio file
 fun audioPlayer(wavFile: File, context: Context): ExoPlayer {
     val exoPlayer = ExoPlayer.Builder(context).build()
+    exoPlayer.addAnalyticsListener(EventLogger())
     val uri = wavFile.toUri()
     val mediaItem = MediaItem.fromUri(uri)
     exoPlayer.setMediaItem(mediaItem)
