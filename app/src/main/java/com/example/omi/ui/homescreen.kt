@@ -197,11 +197,17 @@ fun HomeScreen(
                                 context = context
                             )
                             val result = classifier.classify()
-                    //categoryScore object list
-                            val categories = result.categories.map {
+                    //categoryScore object list !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! we need to filter the top 5 categories heree
+             /*               val categories = result.categories.map {
                                 it.label
-                            }
+                            }*/
 
+
+                        // Option 2: Take top N most confident matches (e.g., top 3)
+                            val categories = result.categories
+                                .sortedByDescending { it.score }
+                                .take(3)
+                                .map { it.label }
                     // Audio sep
                             val categoryscores = mutableMapOf<String, CategoryScore>()
 
@@ -270,7 +276,7 @@ fun HomeScreen(
 // TEMPORARY-Delete Mathew recording/classification/separation is actually wired
 //private fun loadTestTracks(viewModel: VolumeControlViewModel, context: android.content.Context) {
 //    viewModel.loadTracks(
-//        listOf(SoundTrack(id = "1", categoryScore = CategoryScore("Bird", 1.0f), audio = File(context.filesDir, "bird in park sound.wav")),
+//        listOf(SoundTrack(id = "1", categoryScore = CategoryScore("Bird", 1.0f), audio = File(context.filesDir, "bird_in_park_sound.wav")),
 //            SoundTrack(id = "2", categoryScore = CategoryScore("Restaurant", 1.0f), audio = File(context.filesDir, "busy_restaurant_sound.wav")),
 //            SoundTrack(id = "3", categoryScore = CategoryScore("Spongebob Movie", 1.0f), audio = File(context.filesDir, "spongebob_movie.wav"))
 //        )
