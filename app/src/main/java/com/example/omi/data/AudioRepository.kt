@@ -5,6 +5,10 @@ import androidx.compose.ui.platform.LocalContext
 import com.example.omi.domain.CategoryScore
 import com.example.omi.domain.SoundTrack
 import com.example.omi.domain.VolumeControlViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
@@ -53,6 +57,8 @@ class AudioPipelineFactory(val categoryScores: Map<String, CategoryScore>, val v
             writer.close()
             soundTracks.add(SoundTrack("1", categoryScores[pair.key]!!, wavFile))
         }
-        viewModel.loadTracks(soundTracks)
+        CoroutineScope(SupervisorJob()).launch(Dispatchers.Main) {
+            viewModel.loadTracks(soundTracks)
+        }
     }
 }
