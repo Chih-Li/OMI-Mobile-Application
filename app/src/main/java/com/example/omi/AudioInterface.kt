@@ -9,6 +9,7 @@ import android.os.Process
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.util.EventLogger
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -20,7 +21,7 @@ import kotlin.concurrent.thread
 
 
 private const val WAV_HEADER_LENGTH = 44
-private const val WAV_AUDIO_ENCODING_BYTE_POSITION = 16
+private const val WAV_AUDIO_ENCODING_BYTE_POSITION = 34
 private const val WAV_SAMPLE_RATE_BYTE_POSITION = 24
 
 // Construct to start recording. Provide sample rate and output file to store recorded audio.
@@ -73,6 +74,7 @@ class AudioRecorder(val sampleRate: Int, val outputFile: File) {
 // Returns an ExoPlayer instance which will play the sound in the audio file
 fun audioPlayer(wavFile: File, context: Context): ExoPlayer {
     val exoPlayer = ExoPlayer.Builder(context).build()
+    exoPlayer.addAnalyticsListener(EventLogger())
     val uri = wavFile.toUri()
     val mediaItem = MediaItem.fromUri(uri)
     exoPlayer.setMediaItem(mediaItem)
@@ -194,10 +196,10 @@ private fun getAudioEncoding(wavFile: File): Int {
     val accessor = RandomAccessFile(wavFile, "r")
     accessor.seek(WAV_AUDIO_ENCODING_BYTE_POSITION.toLong())
     // split the .readInt() as it uses big endian
-    val bytes = ByteArray(4)
+    val bytes = ByteArray(2)
     accessor.readFully(bytes) // reads 4 bytes from the cursor
     accessor.close()
-    return ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).int / 8 // treats it as little endian
+    return ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).short / 8 // treats it as little endian
 }
 private fun writeWavHeader(outputFile: File, sampleRate: Int, audioEncoding: Int) {
     val totalAudioLength = outputFile.length() - WAV_HEADER_LENGTH
@@ -211,7 +213,7 @@ private fun writeWavHeader(outputFile: File, sampleRate: Int, audioEncoding: Int
         putInt(totalDataLength.toInt())
         put("WAVE".toByteArray())
         put("fmt ".toByteArray())
-        putInt(audioEncoding * 8)
+        putInt(16)
         putShort(1.toShort())
         putShort(channels.toShort())
         putInt(sampleRate)
