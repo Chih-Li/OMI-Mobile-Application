@@ -218,6 +218,8 @@ fun HomeScreen(
                                 { status -> Unit },
                            )
 
+                            socketManager.connect("ws://13.55.28.19:8765/audio_transfer")
+
                             socketManager.sendAudioForSeparation(
                                 wavBytes = outputaudio.readBytes(),
                                 categories = categories
