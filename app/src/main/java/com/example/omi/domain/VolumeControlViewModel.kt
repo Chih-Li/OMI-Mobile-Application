@@ -62,13 +62,13 @@ class VolumeControlViewModel @JvmOverloads constructor(
         super.onCleared()
         playback.release()
     }
-    private  val preferenceRepository = UserPreferenceRepository(application)
-    var usePreferences by mutableStateOf(preferenceRepository.usePreferences)
-        private set //UI reads this and redraws when it is changed
+    private val preferenceRepository = UserPreferenceRepository(application)
+    private val _usePreferences = mutableStateOf(preferenceRepository.usePreferences)
+    val usePreferences: Boolean get() = _usePreferences.value // UI reads this and redraws when it changes
 
     fun setUsePreferences(enabled: Boolean){ //use user preference button call this. Either true/false
-        usePreferences = enabled
-        preferenceRepository.setUsePreferences((enabled))
+        _usePreferences.value = enabled
+        preferenceRepository.setUsePreferences(enabled)
     }
 
     private fun applyPreference(track: SoundTrack): SoundTrack {
