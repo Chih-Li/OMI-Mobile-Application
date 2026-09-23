@@ -2,7 +2,11 @@ package com.example.omi.domain
 
 import android.app.Application
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
+import com.example.omi.data.UserPreferenceRepository
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 class VolumeControlViewModel @JvmOverloads constructor(
 // @jvmOverloads needed by viewModels() so it can find a 1-arg constructor via reflection (real playback is the default)
@@ -15,9 +19,12 @@ class VolumeControlViewModel @JvmOverloads constructor(
 //     Loads tracks from a new recording, replacing old track needs to be called once Leo's side
 //     separates the audio and returns a final list of separated/classified tracks for the recording
     fun loadTracks(newTrack: List<SoundTrack>) {
+        val adjusted = newTrack.map{applyPreference((it))}
+        //returns a list of adjusted tracks. returns default if none found
+
         _tracks.clear()
-        _tracks.addAll(newTrack)
-        playback.loadTracks(newTrack)
+        _tracks.addAll(adjusted)
+        playback.loadTracks(adjusted)
     }
 
     fun setVolume(trackId: String, newVolume: Float) {
@@ -35,6 +42,7 @@ class VolumeControlViewModel @JvmOverloads constructor(
             val updated = track.copy(isMuted = !track.isMuted)
             _tracks[index] = updated
             playback.updateVolume(trackId, updated.volume, updated.isMuted)
+            saveTrackPreference(trackId)
         }
     }
 
@@ -54,8 +62,25 @@ class VolumeControlViewModel @JvmOverloads constructor(
         super.onCleared()
         playback.release()
     }
+    private  val preferenceRepository = UserPreferenceRepository(application)
+    var usePreferences by mutableStateOf(preferenceRepository.usePreferences)
+        private set //UI reads this and redraws when it is changed
 
-//    fun savePreferences(){} for after MVP write current volume/mute setting to JSON in app storage
-//    fun loadPreferences(){} for after MVP write current volume/mute setting to JSON in app storage
+    fun setUsePreferences(enabled: Boolean){ //use user preference button call this. Either true/false
+        usePreferences = enabled
+        preferenceRepository.setUsePreferences((enabled))
+    }
 
+    private fun applyPreference(track: SoundTrack): SoundTrack {
+        if(!usePreferences) return track //default behaviour
+        val pref = preferenceRepository.getPreference(track.categoryScore.label)?: return track
+        return track.copy(volume = pref.volume, isMuted = pref.isMuted)
+    }
+
+    // Saves this track's current volume/mute. Only saves if the toggle is on. Called when slider is released or mute is tapped
+    fun saveTrackPreference(trackId: String) {
+        if (!usePreferences) return
+        val track = _tracks.firstOrNull() { it.id == trackId}?: return
+        preferenceRepository.savePreference(track.categoryScore.label, track.volume, track.isMuted)
+    }
 }
