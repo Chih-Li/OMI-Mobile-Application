@@ -58,14 +58,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.example.omi.domain.is_significant
 import com.example.omi.domain.is_secondary
-
 import android.util.Log
 import com.example.omi.data.AudioPipelineFactory
 import com.example.omi.data.AudioWebSocketManager
-
-
-
-
 @Composable
 fun HomeScreen(
     viewModel: VolumeControlViewModel,
@@ -80,7 +75,6 @@ fun HomeScreen(
     val context = LocalContext.current
     var audioRecorder by remember { mutableStateOf<AudioRecorder?>(null) }
 
-
     // Checks if app has mic permission
     var hasRecordPermission by remember {
         mutableStateOf(
@@ -94,12 +88,6 @@ fun HomeScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted -> hasRecordPermission = granted }
-
-
-    // TEMPORARY Tian - Used for testing audio playback. Manually loading tracks to verify real playback
-//    LaunchedEffect(Unit) { loadTestTracks(viewModel, context) }
-    // ^TEMPORARY - Delete this line and the private function loadTestTracks once real recording is done
-    // Record - yamnet -> Leo's part which then calls viewModel.loadTracks(...) assuming youll make a separate task to combine all this
 
     Column(
         modifier = modifier
@@ -170,18 +158,21 @@ fun HomeScreen(
             }
         }
 
+        // TODO: add the user preference toggle here
+        // Backend is done and tested - it only needs a Switch that reads/sets the ViewModel:
+        //     import androidx.compose.material3.Switch
+        //     Switch(
+        //         checked = viewModel.usePreferences,
+        //         onCheckedChange = { viewModel.setUsePreferences(it) }
+        //     )
+        // VolumeControlViewModel.loadTracks already applies preferences
+
         //  Record button - starts recording and when finished it runs  yamnet and meaningful categories and reutuns it as a list of SoundTracks
         Button(
             onClick = {
                 if (isRecording) {
                     // Stop recording
-
-                    // Actual code uncomment when actual use
                     val outputaudio = audioRecorder!!.stopRecording()
-
-                    // Test code to test yamnet on a wav file
-//                 audioRecorder!!.stopRecording()
-//                 val outputaudio = getTestAudioFile(context) // TEMPORARY: use test file instead of mic input
 
                     audioRecorder = null
                     isRecording = false
@@ -272,54 +263,3 @@ fun HomeScreen(
         }
     }
 }
-
-// TEMPORARY-Delete Mathew recording/classification/separation is actually wired
-//private fun loadTestTracks(viewModel: VolumeControlViewModel, context: android.content.Context) {
-//    viewModel.loadTracks(
-//        listOf(SoundTrack(id = "1", categoryScore = CategoryScore("Bird", 1.0f), audio = File(context.filesDir, "bird_in_park_sound.wav")),
-//            SoundTrack(id = "2", categoryScore = CategoryScore("Restaurant", 1.0f), audio = File(context.filesDir, "busy_restaurant_sound.wav")),
-//            SoundTrack(id = "3", categoryScore = CategoryScore("Spongebob Movie", 1.0f), audio = File(context.filesDir, "spongebob_movie.wav"))
-//        )
-//    )
-//}
-
-// TEMPORARY - copies a test WAV out of assets so we can test classify with real audio while the
-// emulator mic isn't working. Delete this once mic input works or once testing on a real device.
-// private fun getTestAudioFile(context: android.content.Context): File {
-//     val testFile = File(context.cacheDir, "test_audio.wav")
-//     context.assets.open("test_audio.wav").use { input ->
-//         testFile.outputStream().use { output -> input.copyTo(output) }
-//     }
-//     return testFile
-// }
-
-
-
-
-// Android Studio preview only of slider ui
-/*
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun HomeScreenPreview() {
-
-    val fakeViewModel = remember {
-        VolumeControlViewModel().apply {
-            loadTracks(
-                listOf(
-                    SoundTrack(id = "1", categoryScore  = CategoryScore(label = "Speech", score = 0.87f)),
-                    SoundTrack(id = "2", categoryScore = CategoryScore("Dog Barking", score = 0.56f)),
-                    SoundTrack(id = "3", categoryScore = CategoryScore("Cat Meowing", score = 0.99f))
-                )
-            )
-        }
-    }
-
-    OMITheme {
-        HomeScreen(
-            viewModel = fakeViewModel
-        )
-    }
-} */
