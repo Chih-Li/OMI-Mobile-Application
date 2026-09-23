@@ -161,27 +161,6 @@ fun scaleAudio(wavFile: File, factor: Int, outputFile: File): File {
     writeWavHeader(outputFile, getSampleRate(wavFile), audioEncoding)
     return outputFile
 }
-
-// Lucas' written code
-//private fun getSampleRate(wavFile: File): Int {
-//    val accessor = RandomAccessFile(wavFile, "r")
-//    accessor.seek(WAV_SAMPLE_RATE_BYTE_POSITION.toLong())
-//    return accessor.readInt()
-//}
-
-//private fun getAudioEncoding(wavFile: File): Int {
-//    val accessor = RandomAccessFile(wavFile, "r")
-//    accessor.seek(WAV_AUDIO_ENCODING_BYTE_POSITION.toLong())
-//    return accessor.readInt() / 8
-//}
-
-
-// Tian: - I'm getting just a silent audio file and track when using the above code
-// RandomAccessFile.readInt() reads big-endian, but WAV header fields
-// are little-endian per the file format spec. So it was just reading it
-// backwards so it corrupted the file and returned silence
-// The fix is to read the raw bytes and then wrap them in a little endian bytebuffer
-
 private fun getSampleRate(wavFile: File): Int {
     val accessor = RandomAccessFile(wavFile, "r")
     accessor.seek(WAV_SAMPLE_RATE_BYTE_POSITION.toLong())
@@ -197,7 +176,7 @@ private fun getAudioEncoding(wavFile: File): Int {
     accessor.seek(WAV_AUDIO_ENCODING_BYTE_POSITION.toLong())
     // split the .readInt() as it uses big endian
     val bytes = ByteArray(2)
-    accessor.readFully(bytes) // reads 4 bytes from the cursor
+    accessor.readFully(bytes) // reads 2 bytes from the cursor
     accessor.close()
     return ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).short / 8 // treats it as little endian
 }
@@ -220,12 +199,7 @@ private fun writeWavHeader(outputFile: File, sampleRate: Int, audioEncoding: Int
         putInt(byteRate)
         putShort((channels * audioEncoding).toShort())
 
-//      Tian: When using Lucas' code the audio would recognize its speech, but it wouldn't play anything
-//      Bits per sample should be audioEncoding * 8 as bytes to bits. 1 byte to 8 bits not * 2.
-//      It wrote 4 instead of 16 for standard 16-bit audio
-
-//      putShort((audioEncoding * 2).toShort()) //- Lucas' one
-        putShort((audioEncoding * 8).toShort())   // tian changed
+        putShort((audioEncoding * 8).toShort()) // bits per sample = bytes * 8 (e.g. 2 bytes -> 16-bit)
 
         put("data".toByteArray())
         putInt(totalAudioLength.toInt())

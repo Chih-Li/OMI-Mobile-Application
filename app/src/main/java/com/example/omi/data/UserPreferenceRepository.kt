@@ -23,7 +23,7 @@ class UserPreferenceRepository(context: Context){
     }
 
     fun getPreference(label: String): TrackPreference? = preferences[label]
-    //reads preference maps, returns null if there isnt one
+    //reads preference maps, returns null if there isn't one
 
     fun savePreference(label: String, volume: Float, isMuted: Boolean) {
         preferences[label] = TrackPreference(label, volume, isMuted)
@@ -44,7 +44,7 @@ class UserPreferenceRepository(context: Context){
             val root = JSONObject(file.readText()) //read whole file as text and turns into JSON object
 
             usePreferences = root.optBoolean("usePreferences", false)
-            //reads from use preference. Opt means optional so falls back to false if there isnt one
+            //reads from use preference. Opt means optional so falls back to false if there isn't one
 
             val tracks = root.optJSONArray("tracks") ?: JSONArray()
             //retrieves tracks list out of file. if no list of tracks it creates a empty JSONArray

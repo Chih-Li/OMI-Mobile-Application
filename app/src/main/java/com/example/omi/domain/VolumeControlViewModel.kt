@@ -8,20 +8,19 @@ import com.example.omi.data.UserPreferenceRepository
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
+// test cases needed two parameters while app only needs one. JVMoverloads allows for 1 or 2 parameters
 class VolumeControlViewModel @JvmOverloads constructor(
-// @jvmOverloads needed by viewModels() so it can find a 1-arg constructor via reflection (real playback is the default)
     application: Application,
     private val playback: TrackPlayback = TrackPlaybackController(application)
 ): AndroidViewModel(application){
     private val _tracks = mutableStateListOf<SoundTrack>()
     val tracks: List<SoundTrack> get() = _tracks
 
-//     Loads tracks from a new recording, replacing old track needs to be called once Leo's side
-//     separates the audio and returns a final list of separated/classified tracks for the recording
+    //Load tracks once separated and classified into separate tracks to be displayed
+    // Adjusted is for User preference checks if its on or off and auto applies
     fun loadTracks(newTrack: List<SoundTrack>) {
         val adjusted = newTrack.map{applyPreference((it))}
-        //returns a list of adjusted tracks. returns default if none found
-
+        //returns list of adjusted tracks. returns default if none found
         _tracks.clear()
         _tracks.addAll(adjusted)
         playback.loadTracks(adjusted)
@@ -46,7 +45,7 @@ class VolumeControlViewModel @JvmOverloads constructor(
         }
     }
 
-    // Maybe add a delete function need to add button etc in ui if we go this route
+    // Maybe add a delete function need to add button etc in ui if we go this route. only for record
     fun deleteTrack(trackId: String){
         val index = _tracks.indexOfFirst {it.id == trackId}
         if (index != -1) {
@@ -71,6 +70,7 @@ class VolumeControlViewModel @JvmOverloads constructor(
         preferenceRepository.setUsePreferences(enabled)
     }
 
+    // Applies user preference onto tracks only if it is on. Returns default otherwise
     private fun applyPreference(track: SoundTrack): SoundTrack {
         if(!usePreferences) return track //default behaviour
         val pref = preferenceRepository.getPreference(track.categoryScore.label)?: return track

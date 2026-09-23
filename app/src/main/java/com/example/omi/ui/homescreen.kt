@@ -67,11 +67,9 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     var isRecording by remember { mutableStateOf(false) }
-    var isPlaying by remember { mutableStateOf(false) } // for the play pause feature
+    var isPlaying by remember { mutableStateOf(false) } // Play/Pause feature
     val coroutineScope = rememberCoroutineScope()
-//    Scope was tied to screens lifetime so it kept crashing cause it was taking too long
-//    launch a coroutine so it doesn't suspend the ui and let the code run in background
-
+    // runs heavy work (YAMNet, sample rate) in background so the UI doesn't freeze and crash
     val context = LocalContext.current
     var audioRecorder by remember { mutableStateOf<AudioRecorder?>(null) }
 
@@ -131,9 +129,8 @@ fun HomeScreen(
             viewModel = viewModel
         )
 
-        // Audio player controls
-        // combined play and pause button into one, and it switches state based on isPlaying
-        // added a restart button as play was restarting to start before
+        // Audio player controls - Play/Pause, Restart
+        // Play/Pause switches state based on isPlaying
         Row(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
@@ -167,13 +164,13 @@ fun HomeScreen(
         //     )
         // VolumeControlViewModel.loadTracks already applies preferences
 
-        //  Record button - starts recording and when finished it runs  yamnet and meaningful categories and reutuns it as a list of SoundTracks
+        // Record button - records, runs YAMNet, then sends audio + top labels to the server for separation
+        // Separated tracks are loaded later by AudioPipelineFactory when the server responds
         Button(
             onClick = {
                 if (isRecording) {
                     // Stop recording
                     val outputaudio = audioRecorder!!.stopRecording()
-
                     audioRecorder = null
                     isRecording = false
 
@@ -181,7 +178,6 @@ fun HomeScreen(
                         withContext(Dispatchers.Default) {
                             val reducedFile = File(context.cacheDir, "reduced_file.wav")
                             reduceSampleRate(outputaudio, 2, outputFile = reducedFile)
-
                     //Yamnet
                             val classifier = FileAudioClassifier(
                                 audioFile = reducedFile,
@@ -193,7 +189,6 @@ fun HomeScreen(
                                 it.label
                             }*/
 
-
                         // Option 2: Take top N most confident matches (e.g., top 3)
                             val categories = result.categories
                                 .sortedByDescending { it.score }
@@ -201,11 +196,9 @@ fun HomeScreen(
                                 .map { it.label }
                     // Audio sep
                             val categoryscores = mutableMapOf<String, CategoryScore>()
-
                             for (category in result.categories) {
                                 categoryscores[category.label] = category
                             }
-
                             val socketManager = AudioWebSocketManager(
                                 AudioPipelineFactory(
                                     categoryscores,
@@ -214,9 +207,7 @@ fun HomeScreen(
                                 )::processSeparatedAudio,
                                 { status -> Unit },
                            )
-
                             socketManager.connect("ws://13.55.28.19:8765/audio_transfer")
-
                             socketManager.sendAudioForSeparation(
                                 wavBytes = outputaudio.readBytes(),
                                 categories = categories
@@ -254,7 +245,6 @@ fun HomeScreen(
                     Icons.Default.Mic,
                 contentDescription = null
             )
-
             Text(
                 text = if (isRecording) "Stop monitoring" else "Start monitoring",
                 fontSize = 16.sp,
