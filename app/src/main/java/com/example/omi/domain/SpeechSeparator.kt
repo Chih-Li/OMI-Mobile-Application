@@ -19,6 +19,10 @@ class SpeechSeparator(
 ) : AudioClassSeparator {
 
     override fun separateAudioClasses(sourceFile: File, categoryScores: List<CategoryScore>): MutableList<SoundTrack> {
+        // Takes as input an audio file and an audio class
+        // Returns the separated audio streams as a MutableList of SoundTracks
+        // NOTE: Ignores input categories and always returns denoised speech
+
         // Ensure source file exists
         if (!sourceFile.exists()) return mutableListOf()
 
