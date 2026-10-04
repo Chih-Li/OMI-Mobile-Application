@@ -213,15 +213,6 @@ fun HomeScreen(
                     }
                 }
 
-                // TODO: add the user preference toggle here
-                // Backend is done and tested - it only needs a Switch that reads/sets the ViewModel:
-                //     import androidx.compose.material3.Switch
-                //     Switch(
-                //         checked = viewModel.usePreferences,
-                //         onCheckedChange = { viewModel.setUsePreferences(it) }
-                //     )
-                // VolumeControlViewModel.loadTracks already applies preferences
-
                 // Record button - records, runs YAMNet, then sends audio + top labels to the server for separation
                 // Separated tracks are loaded later by AudioPipelineFactory when the server responds
                 Button(
