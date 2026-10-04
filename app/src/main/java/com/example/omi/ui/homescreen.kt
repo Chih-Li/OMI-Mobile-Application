@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import java.io.File
 
-
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 import androidx.compose.material.icons.filled.Mic
@@ -61,6 +60,9 @@ import com.example.omi.domain.is_secondary
 import android.util.Log
 import com.example.omi.data.AudioPipelineFactory
 import com.example.omi.data.AudioWebSocketManager
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import com.example.omi.domain.AppMode
 @Composable
 fun HomeScreen(
     viewModel: VolumeControlViewModel,
@@ -72,6 +74,9 @@ fun HomeScreen(
     // runs heavy work (YAMNet, sample rate) in background so the UI doesn't freeze and crash
     val context = LocalContext.current
     var audioRecorder by remember { mutableStateOf<AudioRecorder?>(null) }
+
+    var isLiveRunning by remember { mutableStateOf(false) }
+    var showSwitchWarning by remember { mutableStateOf(false) } // shows the "stop first" warning when trying to switch mid-record/live monitoring
 
     // Checks if app has mic permission
     var hasRecordPermission by remember {
@@ -105,151 +110,217 @@ fun HomeScreen(
                 .padding(top = 40.dp, bottom = 8.dp)
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp, bottom = 18.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.GraphicEq,
-                contentDescription = "Detected sounds",
-                tint = Color(0xFF7C8494)
-            )
-
-            Text(
-                text = "Detected sounds",
-                color = Color(0xFF7C8494),
-                fontSize = 18.sp
-            )
-        }
-
-        TrackListScreen(
-            viewModel = viewModel
-        )
-
-        // Audio player controls - Play/Pause, Restart
-        // Play/Pause switches state based on isPlaying
+        // Mode switch - Recorded / Live. Not allowed while recording or live is running
         Row(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .padding(top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(onClick = {
-                if (isPlaying) {
-                    viewModel.pause()
-                } else {
-                    viewModel.play()
+            for (option in AppMode.entries) { // loop makes one button per mode
+                val selected = viewModel.mode == option
+                Button(
+                    onClick = {
+                        if (!selected) {
+                            if (isRecording || isLiveRunning) {
+                                showSwitchWarning = true
+                            } else {
+                                viewModel.setMode(option)
+                                isPlaying =
+                                    false // playback was paused, so the button should say Play
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (selected) Color(0xFF4F659A) else Color(0xFFD5DBE6),
+                        contentColor = if (selected) Color.White else Color(0xFF334E7D)
+                    )
+                ) {
+                    Text(if (option == AppMode.RECORDED) "Record Mode" else "Live Mode")
                 }
-                isPlaying = !isPlaying
-            }) {
-                Text(if (isPlaying) "Pause" else "Play")
-            }
-            Button(onClick = {
-                viewModel.restart()
-                isPlaying = true
-            }) {
-                Text("Restart")
             }
         }
 
-        // TODO: add the user preference toggle here
-        // Backend is done and tested - it only needs a Switch that reads/sets the ViewModel:
-        //     import androidx.compose.material3.Switch
-        //     Switch(
-        //         checked = viewModel.usePreferences,
-        //         onCheckedChange = { viewModel.setUsePreferences(it) }
-        //     )
-        // VolumeControlViewModel.loadTracks already applies preferences
+        // Warning if they try to switch while record/live is running
+        if (showSwitchWarning) {
+            AlertDialog(
+                onDismissRequest = { showSwitchWarning = false },
+                title = { Text("Can't switch modes yet") },
+                text = {
+                    Text(
+                        if (isRecording) "Stop recording before switching to Live Mode."
+                        else "Stop monitoring before switching to Record Mode."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { showSwitchWarning = false }) { Text("OK") }
+                }
+            )
+        }
 
-        // Record button - records, runs YAMNet, then sends audio + top labels to the server for separation
-        // Separated tracks are loaded later by AudioPipelineFactory when the server responds
-        Button(
-            onClick = {
-                if (isRecording) {
-                    // Stop recording
-                    val outputaudio = audioRecorder!!.stopRecording()
-                    audioRecorder = null
-                    isRecording = false
+        if (viewModel.mode == AppMode.RECORDED) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 18.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.GraphicEq,
+                    contentDescription = "Detected sounds",
+                    tint = Color(0xFF7C8494)
+                )
 
-                    coroutineScope.launch {
-                        withContext(Dispatchers.Default) {
-                            val reducedFile = File(context.cacheDir, "reduced_file.wav")
-                            reduceSampleRate(outputaudio, 2, outputFile = reducedFile)
-                    //Yamnet
-                            val classifier = FileAudioClassifier(
-                                audioFile = reducedFile,
-                                context = context
-                            )
-                            val result = classifier.classify()
-                    //categoryScore object list !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! we need to filter the top 5 categories heree
-             /*               val categories = result.categories.map {
+                Text(
+                    text = "Detected sounds",
+                    color = Color(0xFF7C8494),
+                    fontSize = 18.sp
+                )
+            }
+
+            TrackListScreen(
+                viewModel = viewModel
+            )
+
+            // Audio player controls - Play/Pause, Restart
+            // Play/Pause switches state based on isPlaying
+            Row(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Button(onClick = {
+                    if (isPlaying) {
+                        viewModel.pause()
+                    } else {
+                        viewModel.play()
+                    }
+                    isPlaying = !isPlaying
+                }) {
+                    Text(if (isPlaying) "Pause" else "Play")
+                }
+                Button(onClick = {
+                    viewModel.restart()
+                    isPlaying = true
+                }) {
+                    Text("Restart")
+                }
+            }
+
+            // TODO: add the user preference toggle here
+            // Backend is done and tested - it only needs a Switch that reads/sets the ViewModel:
+            //     import androidx.compose.material3.Switch
+            //     Switch(
+            //         checked = viewModel.usePreferences,
+            //         onCheckedChange = { viewModel.setUsePreferences(it) }
+            //     )
+            // VolumeControlViewModel.loadTracks already applies preferences
+
+            // Record button - records, runs YAMNet, then sends audio + top labels to the server for separation
+            // Separated tracks are loaded later by AudioPipelineFactory when the server responds
+            Button(
+                onClick = {
+                    if (isRecording) {
+                        // Stop recording
+                        val outputaudio = audioRecorder!!.stopRecording()
+                        audioRecorder = null
+                        isRecording = false
+
+                        coroutineScope.launch {
+                            withContext(Dispatchers.Default) {
+                                val reducedFile = File(context.cacheDir, "reduced_file.wav")
+                                reduceSampleRate(outputaudio, 2, outputFile = reducedFile)
+                                //Yamnet
+                                val classifier = FileAudioClassifier(
+                                    audioFile = reducedFile,
+                                    context = context
+                                )
+                                val result = classifier.classify()
+                                //categoryScore object list !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! we need to filter the top 5 categories heree
+                                /*               val categories = result.categories.map {
                                 it.label
                             }*/
 
-                        // Option 2: Take top N most confident matches (e.g., top 3)
-                            val categories = result.categories
-                                .sortedByDescending { it.score }
-                                .take(3)
-                                .map { it.label }
-                    // Audio sep
-                            val categoryscores = mutableMapOf<String, CategoryScore>()
-                            for (category in result.categories) {
-                                categoryscores[category.label] = category
+                                // Option 2: Take top N most confident matches (e.g., top 3)
+                                val categories = result.categories
+                                    .sortedByDescending { it.score }
+                                    .take(3)
+                                    .map { it.label }
+                                // Audio sep
+                                val categoryscores = mutableMapOf<String, CategoryScore>()
+                                for (category in result.categories) {
+                                    categoryscores[category.label] = category
+                                }
+                                val socketManager = AudioWebSocketManager(
+                                    AudioPipelineFactory(
+                                        categoryscores,
+                                        viewModel,
+                                        context
+                                    )::processSeparatedAudio,
+                                    { status -> Unit },
+                                )
+                                socketManager.connect("ws://13.55.28.19:8765/audio_transfer")
+                                socketManager.sendAudioForSeparation(
+                                    wavBytes = outputaudio.readBytes(),
+                                    categories = categories
+                                )
                             }
-                            val socketManager = AudioWebSocketManager(
-                                AudioPipelineFactory(
-                                    categoryscores,
-                                    viewModel,
-                                    context
-                                )::processSeparatedAudio,
-                                { status -> Unit },
-                           )
-                            socketManager.connect("ws://13.55.28.19:8765/audio_transfer")
-                            socketManager.sendAudioForSeparation(
-                                wavBytes = outputaudio.readBytes(),
-                                categories = categories
-                            )
+                        }
+                    } else {
+                        if (!hasRecordPermission) {
+                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) //launches permission requester
+                        } else {
+                            // Start recording
+                            val toOutputFile = File(context.cacheDir, "recording.wav")
+                            audioRecorder =
+                                AudioRecorder(sampleRate = 32000, outputFile = toOutputFile)
+                            isRecording = true
                         }
                     }
-                } else {
-                    if (!hasRecordPermission) {
-                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) //launches permission requester
-                    } else {
-                        // Start recording
-                        val toOutputFile = File(context.cacheDir, "recording.wav")
-                        audioRecorder = AudioRecorder(sampleRate = 32000, outputFile = toOutputFile)
-                        isRecording = true
-                    }
-                }
-            },
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(top = 24.dp)
-                .width(220.dp),
-            shape = RoundedCornerShape(30.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (isRecording)
-                    Color(0xFF8A5A5A)
-                else
-                    Color(0xFF4F659A)
+                },
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 24.dp)
+                    .width(220.dp),
+                shape = RoundedCornerShape(30.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isRecording)
+                        Color(0xFF8A5A5A)
+                    else
+                        Color(0xFF4F659A)
+                )
             )
-        )
-        {
-            Icon(
-                imageVector = if (isRecording)
-                    Icons.Default.Stop
-                else
-                    Icons.Default.Mic,
-                contentDescription = null
-            )
-            Text(
-                text = if (isRecording) "Stop monitoring" else "Start monitoring",
-                fontSize = 16.sp,
-                modifier = Modifier.padding(vertical = 6.dp)
-            )
+            {
+                Icon(
+                    imageVector = if (isRecording)
+                        Icons.Default.Stop
+                    else
+                        Icons.Default.Mic,
+                    contentDescription = null
+                )
+                Text(
+                    text = if (isRecording) "Stop Recording" else "Start Recording",
+                    fontSize = 16.sp,
+                    modifier = Modifier.padding(vertical = 6.dp)
+                )
+            }
+        } else {
+            // LIVE MODE - Need live code to be pasted in
+            Button(
+                onClick = {
+                    // live functions go here
+                    isLiveRunning = !isLiveRunning
+                },
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 24.dp)
+                    .width(220.dp),
+                shape = RoundedCornerShape(30.dp)
+            ) {
+                Text(if (isLiveRunning) "Stop Monitoring" else "Start Monitoring", fontSize = 16.sp)
+            }
         }
     }
 }

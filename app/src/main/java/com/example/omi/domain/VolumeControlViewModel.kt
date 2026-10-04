@@ -70,6 +70,17 @@ class VolumeControlViewModel @JvmOverloads constructor(
         preferenceRepository.setUsePreferences(enabled)
     }
 
+    private val _mode = mutableStateOf(AppMode.RECORDED)
+    val mode: AppMode get() = _mode.value // UI reads this to decide which controls to show
+
+    // Switches between recorded and live. Pauses recorded playback so it doesn't keep playing on the live screen
+    // The UI checks first that nothing is recording / running live before calling this
+    fun setMode(newMode: AppMode) {
+        if (newMode == _mode.value) return
+        playback.pauseAll() // pauses play black so it's not running when switching modes
+        _mode.value = newMode
+    }
+
     // Applies user preference onto tracks only if it is on. Returns default otherwise
     private fun applyPreference(track: SoundTrack): SoundTrack {
         if(!usePreferences) return track //default behaviour
