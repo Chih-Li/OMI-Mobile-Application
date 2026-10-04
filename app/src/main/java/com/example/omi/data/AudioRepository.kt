@@ -50,15 +50,23 @@ class AudioRepository(
 class AudioPipelineFactory(val categoryScores: Map<String, CategoryScore>, val viewModel: VolumeControlViewModel, val context: Context) {
     fun processSeparatedAudio(audioTracks: Map<String, ByteArray>) {
         val soundTracks = mutableListOf<SoundTrack>()
-        for (pair in audioTracks){
+        for (pair in audioTracks) {
+            // Find a matching score by key, or fall back to matching by prompt/label
+            val matchedScore = categoryScores[pair.key]
+                ?: categoryScores.values.firstOrNull { pair.key.contains(it.label, ignoreCase = true) }
+                ?: CategoryScore(pair.key, 1.0f) // Fallback default score if not found
+
             val wavFile = File(context.cacheDir, "${pair.key}.wav")
-            val writer = FileOutputStream(wavFile)
-            writer.write(pair.value)
-            writer.close()
-            soundTracks.add(SoundTrack(pair.key, categoryScores[pair.key]!!, wavFile))
+            FileOutputStream(wavFile).use { writer ->
+                writer.write(pair.value)
+            }
+
+            soundTracks.add(SoundTrack(pair.key, matchedScore, wavFile))
         }
+
         CoroutineScope(SupervisorJob()).launch(Dispatchers.Main) {
             viewModel.loadTracks(soundTracks)
         }
     }
+
 }

@@ -63,6 +63,10 @@ import android.util.Log
 import com.example.omi.data.AudioPipelineFactory
 import com.example.omi.data.AudioWebSocketManager
 
+//interpretation layer import
+
+import com.example.omi.data.InterpretationLayer
+
 
 
 
@@ -191,27 +195,31 @@ fun HomeScreen(
                             val reducedFile = File(context.cacheDir, "reduced_file.wav")
                             reduceSampleRate(outputaudio, 2, outputFile = reducedFile)
 
-                    //Yamnet
+                    //Yamnet + interpretation layer
                             val classifier = FileAudioClassifier(
                                 audioFile = reducedFile,
                                 context = context
                             )
-                            val result = classifier.classify()
-                    //categoryScore object list !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! we need to filter the top 5 categories heree
-             /*               val categories = result.categories.map {
-                                it.label
-                            }*/
+                            val yamnetResult = classifier.classify()
 
-
-                        // Option 2: Take top N most confident matches (e.g., top 3)
-                            val categories = result.categories
+                            val sortedCategories = yamnetResult.categories
                                 .sortedByDescending { it.score }
-                                .take(3)
-                                .map { it.label }
+                                .take(5)
+                            val sortedYamnetResult = yamnetResult.copy(categories = sortedCategories)
+                            val interpreter = InterpretationLayer()
+                            interpreter.processLabels(sortedYamnetResult)
+                            val naturalLabels = interpreter.getNaturalLabel()
+                            val categoryScoreList = interpreter.getLabel()
+
+
+
+
+
+
                     // Audio sep
                             val categoryscores = mutableMapOf<String, CategoryScore>()
 
-                            for (category in result.categories) {
+                            for (category in categoryScoreList) {
                                 categoryscores[category.label] = category
                             }
 
@@ -224,11 +232,11 @@ fun HomeScreen(
                                 { status -> Unit },
                            )
 
-                            socketManager.connect("ws://13.55.28.19:8765/audio_transfer")
+                            socketManager.connect("ws://32.236.240.82:8765/audio_transfer")
 
                             socketManager.sendAudioForSeparation(
                                 wavBytes = outputaudio.readBytes(),
-                                categories = categories
+                                categories = naturalLabels
                             )
                         }
                     }

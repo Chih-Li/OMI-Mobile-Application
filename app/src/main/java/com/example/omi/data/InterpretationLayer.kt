@@ -13,27 +13,37 @@ val naturalLanguagePrompts = interpreter.getOutputLabels(audioclassificationResu
 //call getOutputLabels(labels1: AudioClassificationResult) method to get labels which are in natural language
 
 public class InterpretationLayer {
-    private val outputLabels: MutableList<String> = mutableListOf()
+    private val outputLabels: MutableList<CategoryScore> = mutableListOf()
     private val naturalLanguageLabels: MutableList<String> = mutableListOf()
 
 
-    //*********************call this function to get the consolidated labels which are in natural language***********************//
-    fun getOutputLabels(labels1: AudioClassificationResult): List<String> {
-        processLabels(labels1);
-        return naturalLanguageLabels.toList();
+    fun getNaturalLabel(): MutableList<String> {
+        return naturalLanguageLabels
     }
+
+    fun getLabel(): List<CategoryScore>{
+        return outputLabels
+    }
+
+
 
     fun processLabels(labels1: AudioClassificationResult){
         outputLabels.clear()
         naturalLanguageLabels.clear()
-        for(category: CategoryScore in labels1.categories){
+        for (category: CategoryScore in labels1.categories) {
             val consolidateCategory = labelToCategoryMap[category.label.lowercase()]
-            if (consolidateCategory != null && consolidateCategory !in outputLabels) {
-                outputLabels.add(consolidateCategory)
+            if (consolidateCategory != null) {
+                // Check if we already added a CategoryScore with this consolidated label
+                val exists = outputLabels.any { it.label == consolidateCategory }
+                if (!exists) {
+                    // Option A: If CategoryScore is a data class, create/copy with the new label
+                    val updatedCategory = category.copy(label = consolidateCategory)
+                    outputLabels.add(updatedCategory)
+                }
             }
         }
         for (label in outputLabels) {
-            val prompt = labelToNaturalLanguageMap[label] ?: "sound of $label"
+            val prompt = labelToNaturalLanguageMap[label.label] ?: "sound of $label"
             if (prompt !in naturalLanguageLabels) {
                 naturalLanguageLabels.add(prompt)
             }
