@@ -163,26 +163,6 @@ fun HomeScreen(
             }
 
             if (viewModel.mode == AppMode.RECORDED) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 18.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.GraphicEq,
-                        contentDescription = "Detected sounds",
-                        tint = Color(0xFF7C8494)
-                    )
-
-                    Text(
-                        text = "Detected sounds",
-                        color = Color(0xFF7C8494),
-                        fontSize = 18.sp
-                    )
-                }
-
                 TrackListScreen(
                     viewModel = viewModel
                 )
