@@ -1,6 +1,5 @@
 package com.example.omi.ui
 
-import android.app.Application
 import com.example.omi.domain.CategoryScore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -18,17 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.omi.domain.SoundTrack
 import com.example.omi.domain.VolumeControlViewModel
 import com.example.omi.ui.volume.TrackListScreen
-import com.example.omi.ui.theme.OMITheme
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Row
@@ -44,7 +39,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.platform.LocalContext
 import com.example.omi.AudioRecorder
 import com.example.omi.data.FileAudioClassifier
-import com.example.omi.domain.SpeechSeparator
 import com.example.omi.reduceSampleRate
 import android.Manifest
 import android.content.pm.PackageManager
@@ -55,9 +49,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
-import com.example.omi.domain.is_significant
-import com.example.omi.domain.is_secondary
-import android.util.Log
 import com.example.omi.data.AudioPipelineFactory
 import com.example.omi.data.AudioWebSocketManager
 import androidx.compose.material3.AlertDialog
