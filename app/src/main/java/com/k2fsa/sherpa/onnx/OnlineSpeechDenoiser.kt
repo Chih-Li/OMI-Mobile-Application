@@ -3,7 +3,7 @@ package com.k2fsa.sherpa.onnx
 import android.content.res.AssetManager
 
 class OnlineSpeechDenoiserModelConfig(
-    var deepfilter: String = "deepfilternet3.onnx",
+    var deepfilter: String = "dpdfnet8.onnx",
     var numThreads: Int = 1,
     var debug: Boolean = false,
     var provider: String = "cpu"

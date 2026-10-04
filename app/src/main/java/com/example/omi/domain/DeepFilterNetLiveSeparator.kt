@@ -7,26 +7,26 @@ import com.k2fsa.sherpa.onnx.OnlineSpeechDenoiserModelConfig
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-
-// Live speech separator and background noise reducer powered by DeepFilterNet
+// Live speech separator and background noise reducer powered by DeepFilterNet (16kHz)
 // via the sherpa-onnx C++ native audio engine.
-// DeepFilterNet operates on 48kHz mono 16-bit PCM streaming audio in 10ms frame chunks.
-
-// context: Android Application context used to read ONNX models from 'assets/'.
-// modelAssetPath: Asset path to the ONNX model file (default: "deepfilternet3.onnx").
+// This implementation operates on 16kHz mono 16-bit PCM streaming audio in 10ms frame chunks (160 samples).
 
 class DeepFilterNetLiveSeparator(
     private val context: Context,
-    private val modelAssetPath: String = "deepfilternet3.onnx"
+    private val modelAssetPath: String = "dpdfnet8.onnx"
 ) : LiveAudioClassSeparator {
 
+    // Target sample rate required by dpdfnet8 model (16kHz)
+    override val sampleRate: Int = 16000
 
-    //Native C++ JNI bridge instance responsible for executing DeepFilterNet model inference.
+    // Required frame size (160 samples = 10ms frame at 16kHz)
+    override val frameLengthSamples: Int = 160
+
+    // Native C++ JNI bridge instance responsible for executing DeepFilterNet model inference.
     private var denoiser: OnlineSpeechDenoiser? = null
 
     // Direct [ByteBuffer] allocated outside the JVM heap in native C memory.
     private var directPcmBuffer: ByteBuffer? = null
-
 
     // Initialises the native JNI C++ speech denoiser and allocates direct memory buffers.
     // Should be called on a background thread prior to starting audio recording callbacks.
@@ -46,22 +46,14 @@ class DeepFilterNetLiveSeparator(
             config = config
         )
 
-        // Allocate direct native memory for 10ms frame (480 samples @ 48kHz = 960 bytes)
+        // Allocate direct native memory for 10ms frame (160 samples @ 16kHz = 320 bytes)
         val frameSize = frameLengthSamples
         directPcmBuffer = ByteBuffer.allocateDirect(frameSize * 2).apply {
             order(ByteOrder.LITTLE_ENDIAN)
         }
     }
 
-
-    // Processes a single 48kHz PCM 16-bit audio frame in-place
-
-    // Reads 16-bit PCM audio samples from [pcmDirectBuffer], normalizes them to [-1.0, 1.0] float values,
-    // passes them to the DeepFilterNet engine for noise reduction, and writes clean 16-bit PCM
-    // audio back into [pcmDirectBuffer].
-
-    // pcmDirectBuffer: Direct [ByteBuffer] containing raw 48kHz 16-bit PCM microphone audio.
-
+    // Processes a single 16kHz PCM 16-bit audio frame in-place.
     override fun processFrame(pcmDirectBuffer: ByteBuffer) {
         val denoiserInstance = denoiser ?: return
 
@@ -75,7 +67,7 @@ class DeepFilterNetLiveSeparator(
             floatBuffer[i] = shortBuffer.get(i) / 32768.0f
         }
 
-        // 2. Execute C++ native DeepFilterNet speech denoiser
+        // 2. Execute C++ native DeepFilterNet speech denoiser at 16kHz
         val cleanFloats = denoiserInstance.run(sampleRate, floatBuffer)
 
         // 3. Write clean float samples back to pcmDirectBuffer as 16-bit PCM
@@ -86,7 +78,6 @@ class DeepFilterNetLiveSeparator(
         }
         pcmDirectBuffer.flip()
     }
-
 
     override fun setAttenuationLimit(maxDb: Float) {
         // Option to configure attenuation ceiling
