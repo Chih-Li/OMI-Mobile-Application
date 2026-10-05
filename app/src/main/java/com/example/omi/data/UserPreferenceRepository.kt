@@ -64,6 +64,12 @@ class UserPreferenceRepository(context: Context){
         }
     }
 
+
+    public fun getAllPreferences(): List<TrackPreference>{
+        return preferences.values.toList()
+    }
+
+
     private fun writeToDisk() {
         val tracks = JSONArray()
         for (pref in preferences.values) {
@@ -80,3 +86,4 @@ class UserPreferenceRepository(context: Context){
         file.writeText(root.toString(2))
     } //JSON file has two parts: usePreference = true/false and list of track preferences
 }
+

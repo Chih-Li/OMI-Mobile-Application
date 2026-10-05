@@ -55,6 +55,15 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import com.example.omi.domain.AppMode
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.tooling.preview.Preview
+import com.example.omi.data.UserPreferenceRepository
+
+
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+
 @Composable
 fun HomeScreen(
     viewModel: VolumeControlViewModel,
@@ -69,6 +78,12 @@ fun HomeScreen(
 
     var isLiveRunning by remember { mutableStateOf(false) }
     var showSwitchWarning by remember { mutableStateOf(false) } // shows the "stop first" warning when trying to switch mid-record/live monitoring
+
+    val repository = remember {
+        UserPreferenceRepository(context)
+    }
+
+    val savedPreferences = remember { repository.getAllPreferences() }
 
     // Checks if app has mic permission
     var hasRecordPermission by remember {
@@ -300,13 +315,77 @@ fun HomeScreen(
                 .padding(16.dp),
             colors = ButtonDefaults.buttonColors(
                 // Changes colour based on if user preference is on or off
-                containerColor = if (viewModel.usePreferences) Color(0xFF4F659A) else Color(0xFFD5DBE6),
+                containerColor = if (viewModel.usePreferences) Color(0xFF4F659A) else Color(
+                    0xFFD5DBE6
+                ),
                 contentColor = if (viewModel.usePreferences) Color.White else Color(0xFF334E7D)
             )
         ) {
             Text(if (viewModel.usePreferences) "Preferences ON" else "Preferences OFF")
         }
     }
+
+
+    Box(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Card(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(16.dp),
+            shape = RoundedCornerShape(16.dp),
+            elevation = CardDefaults.cardElevation(
+                defaultElevation = 6.dp
+            ),
+            colors = CardDefaults.cardColors(
+                containerColor = Color.White
+            )
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp)
+            ) {
+                Text(
+                    text = "Saved Preferences",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+
+                Text(
+                    text = if (repository.usePreferences)
+                        "Enabled"
+                    else
+                        "Disabled"
+                )
+
+                savedPreferences.forEach { preference ->
+
+                    Spacer(
+                        modifier = Modifier.height(8.dp)
+                    )
+
+                    Text(
+                        text = preference.label,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Text(
+                        text = "Volume: ${(preference.volume * 100).toInt()}%"
+                    )
+
+                    Text(
+                        text = if (preference.isMuted) {
+                            "Muted"
+                        } else {
+                            "Not muted"
+                        }
+                    )
+                }
+            }
+        }
+    }
 }
+
+
+
 
 
