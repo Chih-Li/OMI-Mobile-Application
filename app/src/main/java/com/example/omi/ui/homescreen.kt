@@ -13,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
@@ -63,6 +62,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Alignment
 
 @Composable
 fun HomeScreen(
@@ -325,60 +325,57 @@ fun HomeScreen(
         }
     }
 
+    var showCard by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
-        Card(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
-            elevation = CardDefaults.cardElevation(
-                defaultElevation = 6.dp
-            ),
-            colors = CardDefaults.cardColors(
-                containerColor = Color.White
-            )
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
+
+        Button(onClick = {showCard = !showCard}, modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 120.dp,
+            end = 16.dp))
+        {
+            Text(if (showCard) "Hide Preferences"
+            else "Show Preferences")
+        }
+
+        if (showCard) {
+            Card(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(16.dp),
+                shape = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(
+                    defaultElevation = 6.dp
+                ),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color.White
+                )
             ) {
-                Text(
-                    text = "Saved Preferences",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
-                )
-
-                Text(
-                    text = if (repository.usePreferences)
-                        "Enabled"
-                    else
-                        "Disabled"
-                )
-
-                savedPreferences.forEach { preference ->
-
-                    Spacer(
-                        modifier = Modifier.height(8.dp)
-                    )
-
+                Column(
+                    modifier = Modifier.padding(16.dp)
+                ) {
                     Text(
-                        text = preference.label,
-                        fontWeight = FontWeight.SemiBold
+                        text = "Saved Preferences",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp
                     )
 
-                    Text(
-                        text = "Volume: ${(preference.volume * 100).toInt()}%"
-                    )
+                    savedPreferences.forEach { preference ->
 
-                    Text(
-                        text = if (preference.isMuted) {
-                            "Muted"
-                        } else {
-                            "Not muted"
-                        }
-                    )
+                        Spacer(
+                            modifier = Modifier.height(8.dp)
+                        )
+
+                        Text(
+                            text = preference.label,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        Text(
+                            text = "Volume: ${(preference.volume * 100).toInt()}%"
+                        )
+                    }
+
                 }
             }
         }
