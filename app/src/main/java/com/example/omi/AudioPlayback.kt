@@ -14,7 +14,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 
 // A wrapper for audio player to utilise live audio playback
 @OptIn(UnstableApi::class)
-class StreamedAudioPlayer (context: Context) {
+class LiveAudioPlayer (context: Context) {
     val player = ExoPlayer.Builder(context).build()
     private val audioInputStream = AwaitableByteBuffer()
 
@@ -34,13 +34,13 @@ class StreamedAudioPlayer (context: Context) {
         player.playWhenReady = true
     }
 
-    // Write a chunk to the stream to be playedback
+    // Write a chunk to the stream to be played back
     fun writeChunk(chunk: ByteArray) {
         if (chunk.isNotEmpty()) {
             audioInputStream.write(chunk)
         }
     }
-    
+
     fun release() {
         audioInputStream.close()
         player.release()

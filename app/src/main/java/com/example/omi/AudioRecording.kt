@@ -17,7 +17,7 @@ private const val WAV_SAMPLE_RATE_BYTE_POSITION = 24
 
 // Construct to start recording. Provide sample rate and the length of each chunk in ms.
 // Use the getChunk() function to get a chunk of audio.
-class AudioRecorder(val sampleRate: Int, chunkTime: Int) {
+class LiveAudioRecorder(val sampleRate: Int, chunkTime: Int) {
     val channelConfig = AudioFormat.CHANNEL_IN_MONO
     val audioEncoding = AudioFormat.ENCODING_PCM_16BIT
     private val audioRecordBufferSize = AudioRecord.getMinBufferSize(
