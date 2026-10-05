@@ -6,17 +6,18 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import okio.Buffer
 import okio.withLock
-import java.io.File
 import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.thread
+import android.os.Process
 
 
 private const val WAV_HEADER_LENGTH = 44
 private const val WAV_AUDIO_ENCODING_BYTE_POSITION = 34
 private const val WAV_SAMPLE_RATE_BYTE_POSITION = 24
 
-// Construct to start recording. Provide sample rate and output file to store recorded audio.
-// Once you stop recording the file will store the recorded audio in WAV format.
-class AudioRecorder(val sampleRate: Int, val outputFile: File, val chunkTime: Int) {
+// Construct to start recording. Provide sample rate and the length of each chunk in ms.
+// Use the getChunk() function to get a chunk of audio.
+class AudioRecorder(val sampleRate: Int, chunkTime: Int) {
     val channelConfig = AudioFormat.CHANNEL_IN_MONO
     val audioEncoding = AudioFormat.ENCODING_PCM_16BIT
     private val audioRecordBufferSize = AudioRecord.getMinBufferSize(
@@ -26,6 +27,7 @@ class AudioRecorder(val sampleRate: Int, val outputFile: File, val chunkTime: In
     )
     private val audioBuffer = AwaitableByteBuffer()
     private val chunkSize = sampleRate * chunkTime / 1000
+    private val audioReader: Thread
 
     @SuppressLint("MissingPermission")
     private val audioRecord = AudioRecord(
@@ -40,17 +42,29 @@ class AudioRecorder(val sampleRate: Int, val outputFile: File, val chunkTime: In
         audioRecord.startRecording()
         val data = ByteArray(audioRecordBufferSize)
 
-        while (!Thread.currentThread().isInterrupted) {
-            val dataSize = audioRecord.read(data, 0, audioRecordBufferSize)
-            audioBuffer.write(data)
+        audioReader = thread(priority = Process.THREAD_PRIORITY_AUDIO) {
+            while (!Thread.currentThread().isInterrupted) {
+                val dataSize = audioRecord.read(data, 0, audioRecordBufferSize)
+                audioBuffer.write(data)
+            }
+            audioBuffer.close()
         }
     }
 
+    // Call to get the next available recorded chunk.
+    // Blocks until the chunk is available.
     suspend fun getChunk(): ByteArray {
         return audioBuffer.readExact(chunkSize.toLong())
     }
+
+    fun stopRecording() {
+        audioReader.interrupt()
+        audioReader.join()
+        audioRecord.release()
+    }
 }
 
+// Creates a buffer you can read and write to
 class AwaitableByteBuffer {
     private val buffer = Buffer()
     private val bufferLock = ReentrantLock()
@@ -58,6 +72,7 @@ class AwaitableByteBuffer {
 
     private class Waiter(val requiredBytes: Long, val waiterLock: ReentrantLock, val finishedLock: ReentrantLock)
 
+    // Writes data to the buffer and may block to wait for read requests to complete
     fun write(data: ByteArray) = bufferLock.withLock {
         buffer.write(data)
 
@@ -71,6 +86,7 @@ class AwaitableByteBuffer {
         }
     }
 
+    // Reads the exact number of bytes provided and blocks until that amount is available
     fun readExact(exactBytes: Long): ByteArray {
         var waiter: Waiter? = null
         bufferLock.withLock {

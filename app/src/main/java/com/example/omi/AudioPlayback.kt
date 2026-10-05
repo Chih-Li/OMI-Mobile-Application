@@ -12,8 +12,43 @@ import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 
+// A wrapper for audio player to utilise live audio playback
+@OptIn(UnstableApi::class)
+class StreamedAudioPlayer (context: Context) {
+    val player = ExoPlayer.Builder(context).build()
+    private val audioInputStream = AwaitableByteBuffer()
+
+    init {
+        val dataSourceFactory = AudioPlaybackStreamerFactory(audioInputStream)
+
+        val mediaItem = MediaItem.Builder()
+            .setUri(android.net.Uri.EMPTY)
+            .setMimeType(MimeTypes.AUDIO_MPEG)
+            .build()
+
+        val mediaSource = ProgressiveMediaSource. Factory(dataSourceFactory)
+            .createMediaSource(mediaItem)
+
+        player.setMediaSource(mediaSource)
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    // Write a chunk to the stream to be playedback
+    fun writeChunk(chunk: ByteArray) {
+        if (chunk.isNotEmpty()) {
+            audioInputStream.write(chunk)
+        }
+    }
+    
+    fun release() {
+        audioInputStream.close()
+        player.release()
+    }
+}
+
 @UnstableApi
-class AudioPlaybackStreamer(val audioInputStream: AwaitableByteBuffer) : DataSource {
+private class AudioPlaybackStreamer(val audioInputStream: AwaitableByteBuffer) : DataSource {
     override fun open(dataSpec: DataSpec): Long {
         return 0
     }
@@ -27,7 +62,7 @@ class AudioPlaybackStreamer(val audioInputStream: AwaitableByteBuffer) : DataSou
     }
 
     override fun close() {
-
+        audioInputStream.close()
     }
 
     override fun getUri(): Uri? {
@@ -40,39 +75,6 @@ class AudioPlaybackStreamer(val audioInputStream: AwaitableByteBuffer) : DataSou
 }
 
 @UnstableApi
-class AudioPlaybackStreamerFactory(private val audioInputStream: AwaitableByteBuffer) : DataSource.Factory {
+private class AudioPlaybackStreamerFactory(private val audioInputStream: AwaitableByteBuffer) : DataSource.Factory {
     override fun createDataSource(): DataSource = AudioPlaybackStreamer(audioInputStream)
-}
-
-@OptIn(UnstableApi::class)
-class StreamedAudioPlayer (context: Context) {
-    val player = ExoPlayer.Builder(context).build()
-    private val audioInputStream = AwaitableByteBuffer()
-
-    init {
-        val dataSourceFactory = AudioPlaybackStreamerFactory(audioInputStream)
-
-        val mediaItem = MediaItem.Builder()
-            .setUri(android.net.Uri.EMPTY)
-            .setMimeType(MimeTypes.AUDIO_MPEG) // Change to AUDIO_WAV, AUDIO_AAC, etc. depending on your data
-            .build()
-
-        val mediaSource = ProgressiveMediaSource. Factory(dataSourceFactory)
-            .createMediaSource(mediaItem)
-
-        player.setMediaSource(mediaSource)
-        player.prepare()
-        player.playWhenReady = true
-    }
-
-    fun writeData(chunk: ByteArray) {
-        if (chunk.isNotEmpty()) {
-            audioInputStream.write(chunk)
-        }
-    }
-
-    fun release() {
-        audioInputStream.close()
-        player.release()
-    }
 }
