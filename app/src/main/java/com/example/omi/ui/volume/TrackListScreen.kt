@@ -20,6 +20,7 @@ fun TrackListScreen (viewModel: VolumeControlViewModel) {
         items(viewModel.tracks) {
             track -> TrackVolumeSlider(track = track,
                                     onVolumeChange = {newVolume -> viewModel.setVolume(track.id, newVolume)},
+                                    onValueChangeFinished = {viewModel.saveTrackPreference(track.id)},
                                     onMuteToggle = {viewModel.toggleMute(track.id)}
             )
         }

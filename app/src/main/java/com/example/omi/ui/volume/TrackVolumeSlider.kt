@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 fun TrackVolumeSlider(
     track: SoundTrack,
     onVolumeChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit, //for when user lets go. used by userPreference
     onMuteToggle: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().padding(8.dp),
         colors = CardDefaults.cardColors(
@@ -61,6 +62,7 @@ fun TrackVolumeSlider(
             Row(modifier = Modifier.fillMaxWidth()) {
                 Slider(value = track.volume,
                     onValueChange = onVolumeChange,
+                    onValueChangeFinished = onValueChangeFinished, // added so preference gets saved on user let go
                     valueRange = 0f..1f,
                     modifier = Modifier.weight(1f))
                 IconButton(onClick = onMuteToggle) {
