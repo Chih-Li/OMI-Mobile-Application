@@ -1,37 +1,51 @@
 package com.example.omi.domain
 
 import android.content.Context
+import androidx.annotation.WorkerThread
 import com.k2fsa.sherpa.onnx.OnlineSpeechDenoiser
 import com.k2fsa.sherpa.onnx.OnlineSpeechDenoiserConfig
 import com.k2fsa.sherpa.onnx.OnlineSpeechDenoiserModelConfig
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-// Live speech separator and background noise reducer powered by DeepFilterNet (16kHz)
+// Live speech separator and background noise reducer powered by DeepFilterNet
 // via the sherpa-onnx C++ native audio engine.
-// This implementation operates on 16kHz mono 16-bit PCM streaming audio in 10ms frame chunks (160 samples).
+//
+// context: Android Application context used to read ONNX models from 'assets/'.
+// modelAssetPath: Asset path to the ONNX model file (default: "dpdfnet8.onnx").
+// sampleRate: Target sample rate expected by the model (default: 16000 Hz for dpdfnet8).
 
 class DeepFilterNetLiveSeparator(
     private val context: Context,
-    private val modelAssetPath: String = "dpdfnet8.onnx"
+    private val modelAssetPath: String = "dpdfnet8.onnx",
+    override val sampleRate: Int = 16000
 ) : LiveAudioClassSeparator {
 
-    // Target sample rate required by dpdfnet8 model (16kHz)
-    override val sampleRate: Int = 16000
+    // Target frame length in samples (10ms chunk = sampleRate / 100)
+    override val frameLengthSamples: Int
+        get() = sampleRate / 100
 
-    // Required frame size (160 samples = 10ms frame at 16kHz)
-    override val frameLengthSamples: Int = 160
+    // Class-owned direct ByteBuffer holding the processed speech-only PCM audio frame.
+    override var speechPcmBuffer: ByteBuffer? = null
+        private set
+
+    // Class-owned direct ByteBuffer holding the isolated background noise PCM audio frame (raw - speech).
+    override var backgroundPcmBuffer: ByteBuffer? = null
+        private set
+
+    // Class-owned direct ByteBuffer holding the live mixed PCM audio frame (speech * speechGain + noise * noiseGain).
+    private var mixedPcmBuffer: ByteBuffer? = null
 
     // Native C++ JNI bridge instance responsible for executing DeepFilterNet model inference.
     private var denoiser: OnlineSpeechDenoiser? = null
 
-    // Direct [ByteBuffer] allocated outside the JVM heap in native C memory.
-    private var directPcmBuffer: ByteBuffer? = null
+    // Reusable float buffer pre-allocated during initialisation to eliminate JVM heap GC pauses in processFrame().
+    private var reusableFloatBuffer: FloatArray? = null
 
-    // Initialises the native JNI C++ speech denoiser and allocates direct memory buffers.
+    // Initialises native JNI C++ speech denoiser and pre-allocates reusable class buffers.
     // Should be called on a background thread prior to starting audio recording callbacks.
+    @WorkerThread
     override fun initialise() {
-        // Configure sherpa-onnx model options
         val config = OnlineSpeechDenoiserConfig(
             model = OnlineSpeechDenoiserModelConfig(
                 deepfilter = modelAssetPath,
@@ -46,53 +60,145 @@ class DeepFilterNetLiveSeparator(
             config = config
         )
 
-        // Allocate direct native memory for 10ms frame (160 samples @ 16kHz = 320 bytes)
-        val frameSize = frameLengthSamples
-        directPcmBuffer = ByteBuffer.allocateDirect(frameSize * 2).apply {
+        val expectedSamples = frameLengthSamples
+        val expectedBytes = expectedSamples * 2
+
+        // Pre-allocate class-owned direct ByteBuffers for speech, background noise, and mixed output frames
+        speechPcmBuffer = ByteBuffer.allocateDirect(expectedBytes).apply {
             order(ByteOrder.LITTLE_ENDIAN)
         }
+        backgroundPcmBuffer = ByteBuffer.allocateDirect(expectedBytes).apply {
+            order(ByteOrder.LITTLE_ENDIAN)
+        }
+        mixedPcmBuffer = ByteBuffer.allocateDirect(expectedBytes).apply {
+            order(ByteOrder.LITTLE_ENDIAN)
+        }
+
+        // Pre-allocate reusable float array for 10ms frame chunk to avoid GC allocations in processFrame()
+        reusableFloatBuffer = FloatArray(expectedSamples)
     }
 
-    // Processes a single 16kHz PCM 16-bit audio frame in-place.
-    override fun processFrame(pcmDirectBuffer: ByteBuffer) {
+    // Reads raw audio from inputRawPcmBuffer, normalises to floats [-1.0f, 1.0f],
+    // executes DeepFilterNet speech denoising, populates speechPcmBuffer,
+    // and calculates backgroundPcmBuffer = inputRawPcmBuffer - speechPcmBuffer.
+    // inputRawPcmBuffer: Direct ByteBuffer owned by recorder holding unaltered raw audio.
+    @WorkerThread
+    override fun processFrame(inputRawPcmBuffer: ByteBuffer) {
         val denoiserInstance = denoiser ?: return
 
-        val numSamples = pcmDirectBuffer.remaining() / 2
+        val numSamples = inputRawPcmBuffer.remaining() / 2
         if (numSamples == 0) return
 
-        // 1. Convert 16-bit PCM shorts to normalized float array [-1.0f, 1.0f]
-        val floatBuffer = FloatArray(numSamples)
-        val shortBuffer = pcmDirectBuffer.asShortBuffer()
+        val byteCapacity = numSamples * 2
+
+        // Ensure pre-allocated float buffer is large enough if frame size fluctuates
+        var floatBuf = reusableFloatBuffer
+        if (floatBuf == null || floatBuf.size < numSamples) {
+            floatBuf = FloatArray(numSamples)
+            reusableFloatBuffer = floatBuf
+        }
+
+        // Ensure class-owned speechPcmBuffer is large enough
+        var speechBuf = speechPcmBuffer
+        if (speechBuf == null || speechBuf.capacity() < byteCapacity) {
+            speechBuf = ByteBuffer.allocateDirect(byteCapacity).apply {
+                order(ByteOrder.LITTLE_ENDIAN)
+            }
+            speechPcmBuffer = speechBuf
+        }
+
+        // Ensure class-owned backgroundPcmBuffer is large enough
+        var noiseBuf = backgroundPcmBuffer
+        if (noiseBuf == null || noiseBuf.capacity() < byteCapacity) {
+            noiseBuf = ByteBuffer.allocateDirect(byteCapacity).apply {
+                order(ByteOrder.LITTLE_ENDIAN)
+            }
+            backgroundPcmBuffer = noiseBuf
+        }
+
+        // 1. Read raw 16-bit PCM shorts from inputRawPcmBuffer without corrupting input buffer position
+        val dupBuffer = inputRawPcmBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+        val rawShortBuffer = dupBuffer.asShortBuffer()
         for (i in 0 until numSamples) {
-            floatBuffer[i] = shortBuffer.get(i) / 32768.0f
+            floatBuf[i] = rawShortBuffer.get(i) / 32768.0f
         }
 
-        // 2. Execute C++ native DeepFilterNet speech denoiser at 16kHz
-        val cleanFloats = denoiserInstance.run(sampleRate, floatBuffer)
+        // 2. Execute C++ native DeepFilterNet speech denoiser
+        val cleanFloats = denoiserInstance.run(sampleRate, floatBuf)
 
-        // 3. Write clean float samples back to pcmDirectBuffer as 16-bit PCM
-        pcmDirectBuffer.clear()
-        for (f in cleanFloats) {
-            val s = (f.coerceIn(-1.0f, 1.0f) * 32767.0f).toInt().toShort()
-            pcmDirectBuffer.putShort(s)
+        // 3. Populate clean speech shorts and calculate background noise shorts (raw - speech)
+        speechBuf.clear()
+        noiseBuf.clear()
+        for (i in 0 until numSamples) {
+            val rawShort = rawShortBuffer.get(i).toInt()
+            val cleanFloat = if (i < cleanFloats.size) cleanFloats[i] else 0f
+            val speechShort = (cleanFloat.coerceIn(-1.0f, 1.0f) * 32767.0f).toInt()
+
+            // Write speech short
+            speechBuf.putShort(speechShort.toShort())
+
+            // Write background noise short = raw - speech
+            val noiseShort = (rawShort - speechShort).coerceIn(-32768, 32767).toShort()
+            noiseBuf.putShort(noiseShort)
         }
-        pcmDirectBuffer.flip()
+        speechBuf.flip()
+        noiseBuf.flip()
+    }
+
+    // Computes and returns a mixed PCM audio frame based on live speech and background noise volume gain multipliers.
+    // speechGain: Multiplier for clean speech (e.g. 1.0f = 100%, 0.5f = 50%, 0.0f = mute)
+    // noiseGain: Multiplier for background noise (e.g. 1.0f = 100%, 0.5f = 50%, 0.0f = mute)
+    @WorkerThread
+    override fun getMixedFrame(speechGain: Float, noiseGain: Float): ByteBuffer? {
+        val speechBuf = speechPcmBuffer?.duplicate()?.order(ByteOrder.LITTLE_ENDIAN) ?: return null
+        val noiseBuf = backgroundPcmBuffer?.duplicate()?.order(ByteOrder.LITTLE_ENDIAN) ?: return null
+
+        val numSamples = speechBuf.remaining() / 2
+        if (numSamples == 0) return null
+
+        val byteCapacity = numSamples * 2
+
+        var mixedBuf = mixedPcmBuffer
+        if (mixedBuf == null || mixedBuf.capacity() < byteCapacity) {
+            mixedBuf = ByteBuffer.allocateDirect(byteCapacity).apply {
+                order(ByteOrder.LITTLE_ENDIAN)
+            }
+            mixedPcmBuffer = mixedBuf
+        }
+
+        val speechShorts = speechBuf.asShortBuffer()
+        val noiseShorts = noiseBuf.asShortBuffer()
+
+        mixedBuf.clear()
+        for (i in 0 until numSamples) {
+            val s = speechShorts.get(i) * speechGain
+            val n = noiseShorts.get(i) * noiseGain
+            val mixedShort = (s + n).toInt().coerceIn(-32768, 32767).toShort()
+            mixedBuf.putShort(mixedShort)
+        }
+        mixedBuf.flip()
+
+        return mixedBuf.duplicate().order(ByteOrder.LITTLE_ENDIAN)
     }
 
     override fun setAttenuationLimit(maxDb: Float) {
         // Option to configure attenuation ceiling
     }
 
-    // Call this between distinct audio recording sessions to ensure audio context from
-    // a previous stream does not leak into a new recording session.
+    // Resets internal native recurrent states (GRU buffers).
+    // Call this between distinct audio recording sessions to prevent state leakage.
     override fun resetState() {
         denoiser?.reset()
     }
 
-    // Releases pointers and frees allocated memory resources
+    // Releases C++ native JNI pointers and frees allocated memory resources.
     // Must be called when live audio recording is stopped to prevent native memory leaks.
     override fun close() {
         denoiser?.release()
         denoiser = null
+        reusableFloatBuffer = null
+        speechPcmBuffer = null
+        backgroundPcmBuffer = null
+        mixedPcmBuffer = null
     }
 }
