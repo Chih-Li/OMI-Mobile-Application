@@ -13,86 +13,96 @@ val naturalLanguagePrompts = interpreter.getOutputLabels(audioclassificationResu
 //call getOutputLabels(labels1: AudioClassificationResult) method to get labels which are in natural language
 
 public class InterpretationLayer {
-    private val outputLabels: MutableList<String> = mutableListOf()
+    private val outputLabels: MutableList<CategoryScore> = mutableListOf()
     private val naturalLanguageLabels: MutableList<String> = mutableListOf()
 
 
-    //*********************call this function to get the consolidated labels which are in natural language***********************//
-    fun getOutputLabels(labels1: AudioClassificationResult): List<String> {
-        processLabels(labels1);
-        return naturalLanguageLabels.toList();
+    fun getNaturalLabel(): MutableList<String> {
+        return naturalLanguageLabels
     }
+
+    fun getLabel(): List<CategoryScore>{
+        return outputLabels
+    }
+
+
 
     fun processLabels(labels1: AudioClassificationResult){
         outputLabels.clear()
         naturalLanguageLabels.clear()
-        for(category: CategoryScore in labels1.categories){
+        for (category: CategoryScore in labels1.categories) {
             val consolidateCategory = labelToCategoryMap[category.label.lowercase()]
-            if (consolidateCategory != null && consolidateCategory !in outputLabels) {
-                outputLabels.add(consolidateCategory)
+            if (consolidateCategory != null) {
+                // Check if we already added a CategoryScore with this consolidated label
+                val exists = outputLabels.any { it.label == consolidateCategory }
+                if (!exists) {
+                    // Option A: If CategoryScore is a data class, create/copy with the new label
+                    val updatedCategory = category.copy(label = consolidateCategory)
+                    outputLabels.add(updatedCategory)
+                }
             }
         }
         for (label in outputLabels) {
-            val prompt = labelToNaturalLanguageMap[label] ?: "sound of $label"
+            val prompt = labelToNaturalLanguageMap[label.label] ?: "sound of $label"
             if (prompt !in naturalLanguageLabels) {
                 naturalLanguageLabels.add(prompt)
             }
         }
     }
-//////////////////////////////////natural language processing///////////////////////////////////////////////////////////////////////////////
+    //////////////////////////////////natural language processing///////////////////////////////////////////////////////////////////////////////
     private val labelToNaturalLanguageMap: Map<String, String> = mapOf(
-    // Vocal Noises
-    "speech" to "sound of human speech",
-    "laughter" to "sound of human laughter",
-    "cheering" to "sound of cheering and applause",
-    "crying" to "sound of a person crying",
-    "coughing" to "sound of a person coughing",
-    "sneeze" to "sound of a person sneezing",
-    "yawn" to "sound of a person yawning",
-    "vocal_sounds" to "human vocal sound",
+        // Vocal Noises
+        "speech" to "sound of human speech",
+        "laughter" to "sound of human laughter",
+        "cheering" to "sound of cheering and applause",
+        "crying" to "sound of a person crying",
+        "coughing" to "sound of a person coughing",
+        "sneeze" to "sound of a person sneezing",
+        "yawn" to "sound of a person yawning",
+        "vocal_sounds" to "human vocal sound",
 
-    // Animals + Nature
-    "dogSounds" to "sound of a dog barking",
-    "catSounds" to "sound of a cat meowing",
-    "livestockAndFarm" to "sound of farm animals",
-    "birds" to "sound of birds singing",
-    "insectsAndAmphibians" to "sound of insects buzzing",
-    "wildAnimals" to "sound of wild animal roaring",
-    "weather" to "sound of rain and thunder",
-    "waterSounds" to "sound of flowing water",
+        // Animals + Nature
+        "dogSounds" to "sound of a dog barking",
+        "catSounds" to "sound of a cat meowing",
+        "livestockAndFarm" to "sound of farm animals",
+        "birds" to "sound of birds singing",
+        "insectsAndAmphibians" to "sound of insects buzzing",
+        "wildAnimals" to "sound of wild animal roaring",
+        "weather" to "sound of rain and thunder",
+        "waterSounds" to "sound of flowing water",
 
-    // Music & Instruments
-    "guitarsAndStrings" to "sound of a guitar playing",
-    "bowedStrings" to "sound of a violin playing",
-    "pianosAndKeyboards" to "sound of a piano playing",
-    "drumsAndPercussion" to "sound of drums playing",
-    "brassAndWoodwinds" to "sound of a saxophone playing",
-    "singingAndChoir" to "sound of singing voices",
+        // Music & Instruments
+        "guitarsAndStrings" to "sound of a guitar playing",
+        "bowedStrings" to "sound of a violin playing",
+        "pianosAndKeyboards" to "sound of a piano playing",
+        "drumsAndPercussion" to "sound of drums playing",
+        "brassAndWoodwinds" to "sound of a saxophone playing",
+        "singingAndChoir" to "sound of singing voices",
 
-    // Domestic & Environment
-    "kitchenAndCooking" to "sound of kitchen cooking",
-    "cleaningAndAppliances" to "sound of a vacuum cleaner",
-    "clocksAndTimers" to "sound of a clock ticking",
-    "doorsAndFurniture" to "sound of a door knocking",
-    "glassAndImpact" to "sound of glass breaking",
+        // Domestic & Environment
+        "kitchenAndCooking" to "sound of kitchen cooking",
+        "cleaningAndAppliances" to "sound of a vacuum cleaner",
+        "clocksAndTimers" to "sound of a clock ticking",
+        "doorsAndFurniture" to "sound of a door knocking",
+        "glassAndImpact" to "sound of glass breaking",
 
-    // Transport & Vehicles
-    "engineAndCars" to "sound of a car engine",
-    "largeRoadTransport" to "sound of a truck engine",
-    "railTransport" to "sound of a train passing",
-    "aircraft" to "sound of an airplane flying",
-    "watercraft" to "sound of a boat engine",
-    "sirens" to "sound of an emergency siren",
+        // Transport & Vehicles
+        "engineAndCars" to "sound of a car engine",
+        "largeRoadTransport" to "sound of a truck engine",
+        "railTransport" to "sound of a train passing",
+        "aircraft" to "sound of an airplane flying",
+        "watercraft" to "sound of a boat engine",
+        "sirens" to "sound of an emergency siren",
 
-    // Industry & Tools
-    "powerTools" to "sound of a power tool drilling",
-    "manualTools" to "sound of a hammer hitting",
-    "heavyIndustry" to "sound of industrial machinery",
+        // Industry & Tools
+        "powerTools" to "sound of a power tool drilling",
+        "manualTools" to "sound of a hammer hitting",
+        "heavyIndustry" to "sound of industrial machinery",
 
-    // Signals & Explosions
-    "alarmsAndBeeps" to "sound of an alarm ringing",
-    "phonesAndTelecom" to "sound of a telephone ringing",
-    "explosionsAndWeapons" to "sound of an explosion"
+        // Signals & Explosions
+        "alarmsAndBeeps" to "sound of an alarm ringing",
+        "phonesAndTelecom" to "sound of a telephone ringing",
+        "explosionsAndWeapons" to "sound of an explosion"
     )
 
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -53,7 +53,7 @@ class LiveAudioRecorder(val sampleRate: Int, chunkTime: Int) {
 
     // Call to get the next available recorded chunk.
     // Blocks until the chunk is available.
-    suspend fun getChunk(): ByteArray {
+    fun getChunk(): ByteArray {
         return audioBuffer.readExact(chunkSize.toLong())
     }
 

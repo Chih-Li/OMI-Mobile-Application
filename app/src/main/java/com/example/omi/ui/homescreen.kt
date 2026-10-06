@@ -41,6 +41,7 @@ import com.example.omi.data.FileAudioClassifier
 import com.example.omi.reduceSampleRate
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Process
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -63,6 +64,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Alignment
+import com.example.omi.LiveAudioPlayer
+import com.example.omi.LiveAudioRecorder
+import com.example.omi.domain.DeepFilterNetLiveSeparator
+import java.nio.ByteBuffer
+import kotlin.concurrent.thread
 
 @Composable
 fun HomeScreen(
@@ -75,6 +81,7 @@ fun HomeScreen(
     // runs heavy work (YAMNet, sample rate) in background so the UI doesn't freeze and crash
     val context = LocalContext.current
     var audioRecorder by remember { mutableStateOf<AudioRecorder?>(null) }
+    var liveAudioProcessing by remember { mutableStateOf<Thread?>(null) }
 
     var isLiveRunning by remember { mutableStateOf(false) }
     var showSwitchWarning by remember { mutableStateOf(false) } // shows the "stop first" warning when trying to switch mid-record/live monitoring
@@ -293,6 +300,27 @@ fun HomeScreen(
                     onClick = {
                         // live functions go here
                         isLiveRunning = !isLiveRunning
+                        if (!isLiveRunning)
+                            liveAudioProcessing?.interrupt()
+                        else {
+                            val audioPlayback = LiveAudioPlayer(context)
+                            liveAudioProcessing = thread {
+                                val audioRecorder = LiveAudioRecorder(16000, 10)
+                                val audioSeparator = DeepFilterNetLiveSeparator(context)
+                                audioSeparator.initialise()
+                                while (!Thread.currentThread().isInterrupted) {
+                                    val chunk = audioRecorder.getChunk()
+                                    val buffer = ByteBuffer.wrap(chunk)
+                                    // saves it to buffer
+                                    audioSeparator.processFrame(buffer)
+                                    audioPlayback.writeChunk(buffer.array())
+                                }
+                                audioRecorder.stopRecording()
+                                audioPlayback.release()
+                                audioSeparator.close()
+                            }
+                            audioPlayback.player.play()
+                        }
                     },
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
