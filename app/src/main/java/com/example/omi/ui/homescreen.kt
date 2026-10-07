@@ -49,6 +49,7 @@ import com.example.omi.domain.SpeechSeparator
 import com.example.omi.reduceSampleRate
 import android.Manifest
 import android.content.pm.PackageManager
+import android.media.AudioFormat
 import android.os.Process
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -329,7 +330,11 @@ fun HomeScreen(
                         if (!isLiveRunning)
                             liveAudioProcessing?.interrupt()
                         else {
-                            val audioPlayback = LiveAudioPlayer(context)
+                            val audioPlayback = LiveAudioPlayer(
+                                16000,
+                                AudioFormat.CHANNEL_OUT_MONO,
+                                AudioFormat.ENCODING_PCM_16BIT,
+                            )
                             liveAudioProcessing = thread {
                                 val audioRecorder = LiveAudioRecorder(16000, 10)
                                 val audioSeparator = DeepFilterNetLiveSeparator(context)
@@ -345,7 +350,7 @@ fun HomeScreen(
                                 audioPlayback.release()
                                 audioSeparator.close()
                             }
-                            audioPlayback.player.play()
+                            audioPlayback.play()
                         }
                     },
                     modifier = Modifier
