@@ -1,5 +1,6 @@
 package com.example.omi.ui
 
+import android.app.Application
 import com.example.omi.domain.CategoryScore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -13,22 +14,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+//import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.omi.domain.SoundTrack
 import com.example.omi.domain.VolumeControlViewModel
 import com.example.omi.ui.volume.TrackListScreen
+import com.example.omi.ui.theme.OMITheme
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import java.io.File
+
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 
@@ -38,6 +45,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.platform.LocalContext
 import com.example.omi.AudioRecorder
 import com.example.omi.data.FileAudioClassifier
+import com.example.omi.domain.SpeechSeparator
 import com.example.omi.reduceSampleRate
 import android.Manifest
 import android.content.pm.PackageManager
@@ -49,6 +57,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import com.example.omi.domain.is_significant
+import com.example.omi.domain.is_secondary
+
+import android.util.Log
 import com.example.omi.data.AudioPipelineFactory
 import com.example.omi.data.AudioWebSocketManager
 import androidx.compose.material3.AlertDialog
@@ -58,12 +70,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.omi.data.UserPreferenceRepository
 
+//interpretation layer import
+
+import com.example.omi.data.InterpretationLayer
+
 
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.ui.Alignment
+//import androidx.compose.ui.Alignment
 import com.example.omi.LiveAudioPlayer
 import com.example.omi.LiveAudioRecorder
 import com.example.omi.domain.DeepFilterNetLiveSeparator
@@ -78,7 +94,9 @@ fun HomeScreen(
     var isRecording by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) } // Play/Pause feature
     val coroutineScope = rememberCoroutineScope()
-    // runs heavy work (YAMNet, sample rate) in background so the UI doesn't freeze and crash
+//    Scope was tied to screens lifetime so it kept crashing cause it was taking too long
+//    launch a coroutine so it doesn't suspend the ui and let the code run in background
+
     val context = LocalContext.current
     var audioRecorder by remember { mutableStateOf<AudioRecorder?>(null) }
     var liveAudioProcessing by remember { mutableStateOf<Thread?>(null) }
@@ -220,27 +238,32 @@ fun HomeScreen(
                                 withContext(Dispatchers.Default) {
                                     val reducedFile = File(context.cacheDir, "reduced_file.wav")
                                     reduceSampleRate(outputaudio, 2, outputFile = reducedFile)
-                                    //Yamnet
+
+                                    //Yamnet + interpretation layer
                                     val classifier = FileAudioClassifier(
                                         audioFile = reducedFile,
                                         context = context
                                     )
-                                    val result = classifier.classify()
-                                    //categoryScore object list !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! we need to filter the top 5 categories heree
-                                    /*               val categories = result.categories.map {
-                                it.label
-                            }*/
+                                    val yamnetResult = classifier.classify()
 
-                                    // Option 2: Take top N most confident matches (e.g., top 3)
-                                    val categories = result.categories
+                                    val sortedCategories = yamnetResult.categories
                                         .sortedByDescending { it.score }
-                                        .take(3)
-                                        .map { it.label }
+                                        .take(5)
+                                    val sortedYamnetResult =
+                                        yamnetResult.copy(categories = sortedCategories)
+                                    val interpreter = InterpretationLayer()
+                                    interpreter.processLabels(sortedYamnetResult)
+                                    val naturalLabels = interpreter.getNaturalLabel()
+                                    val categoryScoreList = interpreter.getLabel()
+
+
                                     // Audio sep
                                     val categoryscores = mutableMapOf<String, CategoryScore>()
-                                    for (category in result.categories) {
+
+                                    for (category in categoryScoreList) {
                                         categoryscores[category.label] = category
                                     }
+
                                     val socketManager = AudioWebSocketManager(
                                         AudioPipelineFactory(
                                             categoryscores,
@@ -249,10 +272,12 @@ fun HomeScreen(
                                         )::processSeparatedAudio,
                                         { status -> Unit },
                                     )
-                                    socketManager.connect("ws://13.55.28.19:8765/audio_transfer")
+
+                                    socketManager.connect("ws://32.236.240.82:8765/audio_transfer")
+
                                     socketManager.sendAudioForSeparation(
                                         wavBytes = outputaudio.readBytes(),
-                                        categories = categories
+                                        categories = naturalLabels
                                     )
                                 }
                             }
@@ -288,8 +313,9 @@ fun HomeScreen(
                             Icons.Default.Mic,
                         contentDescription = null
                     )
+
                     Text(
-                        text = if (isRecording) "Stop Recording" else "Start Recording",
+                        text = if (isRecording) "Stop monitoring" else "Start monitoring",
                         fontSize = 16.sp,
                         modifier = Modifier.padding(vertical = 6.dp)
                     )
@@ -335,7 +361,57 @@ fun HomeScreen(
                 }
             }
         }
-        // Preference in the bottom right corner
+
+// TEMPORARY-Delete Mathew recording/classification/separation is actually wired
+//private fun loadTestTracks(viewModel: VolumeControlViewModel, context: android.content.Context) {
+//    viewModel.loadTracks(
+//        listOf(SoundTrack(id = "1", categoryScore = CategoryScore("Bird", 1.0f), audio = File(context.filesDir, "bird_in_park_sound.wav")),
+//            SoundTrack(id = "2", categoryScore = CategoryScore("Restaurant", 1.0f), audio = File(context.filesDir, "busy_restaurant_sound.wav")),
+//            SoundTrack(id = "3", categoryScore = CategoryScore("Spongebob Movie", 1.0f), audio = File(context.filesDir, "spongebob_movie.wav"))
+//        )
+//    )
+//}
+
+// TEMPORARY - copies a test WAV out of assets so we can test classify with real audio while the
+// emulator mic isn't working. Delete this once mic input works or once testing on a real device.
+// private fun getTestAudioFile(context: android.content.Context): File {
+//     val testFile = File(context.cacheDir, "test_audio.wav")
+//     context.assets.open("test_audio.wav").use { input ->
+//         testFile.outputStream().use { output -> input.copyTo(output) }
+//     }
+//     return testFile
+// }
+
+
+
+
+// Android Studio preview only of slider ui
+/*
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun HomeScreenPreview() {
+
+    val fakeViewModel = remember {
+        VolumeControlViewModel().apply {
+            loadTracks(
+                listOf(
+                    SoundTrack(id = "1", categoryScore  = CategoryScore(label = "Speech", score = 0.87f)),
+                    SoundTrack(id = "2", categoryScore = CategoryScore("Dog Barking", score = 0.56f)),
+                    SoundTrack(id = "3", categoryScore = CategoryScore("Cat Meowing", score = 0.99f))
+                )
+            )
+        }
+    }
+
+    OMITheme {
+        HomeScreen(
+            viewModel = fakeViewModel
+        )
+    }
+} */
         Button(
             onClick = { viewModel.setUsePreferences(!viewModel.usePreferences) },
             modifier = Modifier
@@ -409,8 +485,3 @@ fun HomeScreen(
         }
     }
 }
-
-
-
-
-
