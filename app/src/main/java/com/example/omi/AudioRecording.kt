@@ -6,6 +6,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import okio.Buffer
 import okio.withLock
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import android.os.Process
@@ -20,10 +21,9 @@ private const val WAV_SAMPLE_RATE_BYTE_POSITION = 24
 class LiveAudioRecorder(val sampleRate: Int, chunkTime: Int) {
     val channelConfig = AudioFormat.CHANNEL_IN_MONO
     val audioEncoding = AudioFormat.ENCODING_PCM_16BIT
-    private val audioRecordBufferSize = AudioRecord.getMinBufferSize(
-        sampleRate,
-        channelConfig,
-        audioEncoding
+    private val audioRecordBufferSize = maxOf(
+        AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioEncoding),
+        4096
     )
     private val audioBuffer = AwaitableByteBuffer()
     private val chunkSize = sampleRate * chunkTime / 1000
@@ -39,13 +39,21 @@ class LiveAudioRecorder(val sampleRate: Int, chunkTime: Int) {
     )
 
     init {
-        audioRecord.startRecording()
+        if (audioRecord.state == AudioRecord.STATE_INITIALIZED) {
+            try {
+                audioRecord.startRecording()
+            } catch (e: Throwable) {
+                // Ignore start recording failure
+            }
+        }
         val data = ByteArray(audioRecordBufferSize)
 
         audioReader = thread(priority = Process.THREAD_PRIORITY_AUDIO) {
             while (!Thread.currentThread().isInterrupted) {
                 val dataSize = audioRecord.read(data, 0, audioRecordBufferSize)
-                audioBuffer.write(data)
+                if (dataSize > 0) {
+                    audioBuffer.write(data.copyOf(dataSize))
+                }
             }
             audioBuffer.close()
         }
@@ -59,8 +67,19 @@ class LiveAudioRecorder(val sampleRate: Int, chunkTime: Int) {
 
     fun stopRecording() {
         audioReader.interrupt()
-        audioReader.join()
-        audioRecord.release()
+        try {
+            audioReader.join()
+        } catch (e: Throwable) {
+            // Ignore join error
+        }
+        if (audioRecord.state == AudioRecord.STATE_INITIALIZED) {
+            try {
+                audioRecord.stop()
+            } catch (e: Throwable) {
+                // Ignore stop error
+            }
+            audioRecord.release()
+        }
     }
 }
 
@@ -70,45 +89,56 @@ class AwaitableByteBuffer {
     private val bufferLock = ReentrantLock()
     private val waiters = mutableListOf<Waiter>()
 
-    private class Waiter(val requiredBytes: Long, val waiterLock: ReentrantLock, val finishedLock: ReentrantLock)
+    private class Waiter(val requiredBytes: Long, val latch: CountDownLatch)
 
-    // Writes data to the buffer and may block to wait for read requests to complete
+    // Writes data to the buffer and unblocks waiting readers
     fun write(data: ByteArray) = bufferLock.withLock {
         buffer.write(data)
 
-        for (w in waiters) {
+        val iterator = waiters.iterator()
+        while (iterator.hasNext()) {
+            val w = iterator.next()
             if (buffer.size >= w.requiredBytes) {
-                w.waiterLock.unlock()
-                w.finishedLock.withLock {
-                    waiters.remove(w)
-                }
+                w.latch.countDown()
+                iterator.remove()
             }
         }
     }
 
     // Reads the exact number of bytes provided and blocks until that amount is available
     fun readExact(exactBytes: Long): ByteArray {
-        var waiter: Waiter? = null
+        var latch: CountDownLatch? = null
         bufferLock.withLock {
-            if (buffer.size >= exactBytes)
+            if (buffer.size >= exactBytes) {
                 return buffer.readByteArray(exactBytes)
-            else {
-                waiter = Waiter(exactBytes, ReentrantLock(), ReentrantLock())
-                waiter.waiterLock.lock()
-                waiter.finishedLock.lock()
-                waiters.add(waiter)
+            } else {
+                latch = CountDownLatch(1)
+                waiters.add(Waiter(exactBytes, latch!!))
             }
         }
-        waiter!!.waiterLock.withLock {
-            val data = buffer.readByteArray(exactBytes)
-            waiter.finishedLock.unlock()
-            return data
+
+        // Wait without holding bufferLock so writer thread can continue writing
+        try {
+            latch?.await()
+        } catch (e: InterruptedException) {
+            // Thread interrupted
+        }
+
+        bufferLock.withLock {
+            return if (buffer.size >= exactBytes) {
+                buffer.readByteArray(exactBytes)
+            } else {
+                buffer.readByteArray(buffer.size)
+            }
         }
     }
 
     fun close() {
         bufferLock.withLock {
             buffer.clear()
+            for (w in waiters) {
+                w.latch.countDown()
+            }
             waiters.clear()
         }
     }

@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.annotation.WorkerThread
 import com.k2fsa.sherpa.onnx.OnlineSpeechDenoiser
 import com.k2fsa.sherpa.onnx.OnlineSpeechDenoiserConfig
-import com.k2fsa.sherpa.onnx.OnlineSpeechDenoiserModelConfig
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -46,19 +45,24 @@ class DeepFilterNetLiveSeparator(
     // Should be called on a background thread prior to starting audio recording callbacks.
     @WorkerThread
     override fun initialise() {
-        val config = OnlineSpeechDenoiserConfig(
-            model = OnlineSpeechDenoiserModelConfig(
-                deepfilter = modelAssetPath,
-                numThreads = 1,
-                debug = false
+        try {
+            val config = OnlineSpeechDenoiserConfig(
+                model = com.k2fsa.sherpa.onnx.OfflineSpeechDenoiserModelConfig(
+                    gtcrn = com.k2fsa.sherpa.onnx.OfflineSpeechDenoiserGtcrnModelConfig(model = ""),
+                    dpdfnet = com.k2fsa.sherpa.onnx.OfflineSpeechDenoiserDpdfNetModelConfig(model = modelAssetPath),
+                    numThreads = 1,
+                    debug = 0
+                )
             )
-        )
 
-        // Instantiate native JNI engine reading ONNX model from Android assets
-        denoiser = OnlineSpeechDenoiser(
-            assetManager = context.assets,
-            config = config
-        )
+            // Instantiate native JNI engine reading ONNX model from Android assets
+            denoiser = OnlineSpeechDenoiser(
+                assetManager = context.assets,
+                config = config
+            )
+        } catch (e: Throwable) {
+            android.util.Log.e("DeepFilterNet", "Error initialising OnlineSpeechDenoiser", e)
+        }
 
         val expectedSamples = frameLengthSamples
         val expectedBytes = expectedSamples * 2
@@ -124,7 +128,7 @@ class DeepFilterNetLiveSeparator(
         }
 
         // 2. Execute C++ native DeepFilterNet speech denoiser
-        val cleanFloats = denoiserInstance.run(sampleRate, floatBuf)
+        val cleanFloats = denoiserInstance.run(floatBuf, sampleRate)
 
         // 3. Populate clean speech shorts and calculate background noise shorts (raw - speech)
         speechBuf.clear()

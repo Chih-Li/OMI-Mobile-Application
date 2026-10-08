@@ -322,35 +322,89 @@ fun HomeScreen(
                     )
                 }
             } else {
-                // LIVE MODE - Need live code to be pasted in
+                // LIVE MODE
+                val permissionLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission()
+                ) { isGranted ->
+                    if (!isGranted) {
+                        android.widget.Toast.makeText(context, "Microphone permission is required for live monitoring", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+
                 Button(
                     onClick = {
-                        // live functions go here
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            return@Button
+                        }
+
                         isLiveRunning = !isLiveRunning
-                        if (!isLiveRunning)
+                        if (!isLiveRunning) {
                             liveAudioProcessing?.interrupt()
-                        else {
-                            val audioPlayback = LiveAudioPlayer(
-                                16000,
-                                AudioFormat.CHANNEL_OUT_MONO,
-                                AudioFormat.ENCODING_PCM_16BIT,
-                            )
+                        } else {
+                            val sampleRate = 16000
+
                             liveAudioProcessing = thread {
-                                val audioRecorder = LiveAudioRecorder(16000, 10)
-                                val audioSeparator = DeepFilterNetLiveSeparator(context)
-                                audioSeparator.initialise()
-                                while (!Thread.currentThread().isInterrupted) {
-                                    val chunk = audioRecorder.getChunk()
-                                    val buffer = ByteBuffer.wrap(chunk)
-                                    // saves it to buffer
-                                    audioSeparator.processFrame(buffer)
-                                    audioPlayback.writeChunk(buffer.array())
+                                var audioRecorder: LiveAudioRecorder? = null
+                                var audioPlayback: LiveAudioPlayer? = null
+                                var audioSeparator: DeepFilterNetLiveSeparator? = null
+
+                                try {
+                                    audioPlayback = LiveAudioPlayer(
+                                        sampleRate,
+                                        AudioFormat.CHANNEL_OUT_MONO,
+                                        AudioFormat.ENCODING_PCM_16BIT
+                                    )
+                                    audioRecorder = LiveAudioRecorder(sampleRate, 10)
+                                    audioSeparator = DeepFilterNetLiveSeparator(context, sampleRate = sampleRate)
+                                    audioSeparator.initialise()
+                                    audioPlayback.play()
+
+                                    val directInputBuffer = java.nio.ByteBuffer.allocateDirect(320).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+
+                                    kotlinx.coroutines.runBlocking {
+                                        while (!Thread.currentThread().isInterrupted) {
+                                            val chunk = audioRecorder.getChunk()
+                                            if (chunk.isNotEmpty()) {
+                                                directInputBuffer.clear()
+                                                directInputBuffer.put(chunk)
+                                                directInputBuffer.flip()
+
+                                                audioSeparator.processFrame(directInputBuffer)
+
+                                                val outputBuffer = audioSeparator.getMixedFrame(1.0f, 1.0f)
+                                                    ?: audioSeparator.speechPcmBuffer
+
+                                                if (outputBuffer != null && outputBuffer.remaining() > 0) {
+                                                    val outputBytes = ByteArray(outputBuffer.remaining())
+                                                    outputBuffer.duplicate().get(outputBytes)
+                                                    audioPlayback.writeChunk(outputBytes)
+                                                }
+                                            }
+                                        }
+                                    }
+                                } catch (e: InterruptedException) {
+                                    Log.d("LiveMonitoring", "Live audio processing interrupted")
+                                } catch (e: Throwable) {
+                                    Log.e("LiveMonitoring", "Fatal error during live monitoring", e)
+                                } finally {
+                                    try {
+                                        audioRecorder?.stopRecording()
+                                    } catch (e: Throwable) {
+                                        Log.e("LiveMonitoring", "Error stopping audio recorder", e)
+                                    }
+                                    try {
+                                        audioPlayback?.release()
+                                    } catch (e: Throwable) {
+                                        Log.e("LiveMonitoring", "Error releasing audio playback", e)
+                                    }
+                                    try {
+                                        audioSeparator?.close()
+                                    } catch (e: Throwable) {
+                                        Log.e("LiveMonitoring", "Error closing audio separator", e)
+                                    }
                                 }
-                                audioRecorder.stopRecording()
-                                audioPlayback.release()
-                                audioSeparator.close()
                             }
-                            audioPlayback.play()
                         }
                     },
                     modifier = Modifier

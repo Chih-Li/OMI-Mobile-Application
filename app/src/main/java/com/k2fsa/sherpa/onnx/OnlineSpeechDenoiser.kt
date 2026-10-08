@@ -2,15 +2,25 @@ package com.k2fsa.sherpa.onnx
 
 import android.content.res.AssetManager
 
-class OnlineSpeechDenoiserModelConfig(
-    var deepfilter: String = "dpdfnet8.onnx",
+class OfflineSpeechDenoiserGtcrnModelConfig(
+    var model: String = ""
+)
+
+class OfflineSpeechDenoiserDpdfNetModelConfig(
+    var model: String = "dpdfnet8.onnx",
+    var attenuationLimitDb: Float = 0.0f
+)
+
+class OfflineSpeechDenoiserModelConfig(
+    var gtcrn: OfflineSpeechDenoiserGtcrnModelConfig = OfflineSpeechDenoiserGtcrnModelConfig(),
+    var dpdfnet: OfflineSpeechDenoiserDpdfNetModelConfig = OfflineSpeechDenoiserDpdfNetModelConfig(),
     var numThreads: Int = 1,
-    var debug: Boolean = false,
+    var debug: Int = 0,
     var provider: String = "cpu"
 )
 
 class OnlineSpeechDenoiserConfig(
-    var model: OnlineSpeechDenoiserModelConfig = OnlineSpeechDenoiserModelConfig()
+    var model: OfflineSpeechDenoiserModelConfig = OfflineSpeechDenoiserModelConfig()
 )
 
 class OnlineSpeechDenoiser(
@@ -20,25 +30,47 @@ class OnlineSpeechDenoiser(
     private var ptr: Long = 0
 
     init {
-        if (assetManager != null) {
-            ptr = newFromAsset(assetManager, config)
-        } else {
-            ptr = newFromFile(config)
+        try {
+            ptr = if (assetManager != null) {
+                newFromAsset(assetManager, config)
+            } else {
+                newFromFile(config)
+            }
+        } catch (e: Throwable) {
+            android.util.Log.e("SherpaOnnx", "Error in newFromAsset / newFromFile", e)
+            ptr = 0L
         }
     }
 
-    fun run(sampleRate: Int, samples: FloatArray): FloatArray {
-        return run(ptr, sampleRate, samples)
+    fun run(samples: FloatArray, sampleRate: Int = 16000): FloatArray {
+        if (ptr == 0L) return samples
+        return try {
+            run(ptr, samples, sampleRate)
+        } catch (e: Throwable) {
+            android.util.Log.e("SherpaOnnx", "Error running denoiser", e)
+            samples
+        }
     }
 
     fun reset() {
-        reset(ptr)
+        if (ptr != 0L) {
+            try {
+                reset(ptr)
+            } catch (e: Throwable) {
+                android.util.Log.e("SherpaOnnx", "Error resetting denoiser", e)
+            }
+        }
     }
 
     fun release() {
         if (ptr != 0L) {
-            delete(ptr)
+            val oldPtr = ptr
             ptr = 0L
+            try {
+                delete(oldPtr)
+            } catch (e: Throwable) {
+                android.util.Log.e("SherpaOnnx", "Error deleting denoiser", e)
+            }
         }
     }
 
@@ -48,7 +80,16 @@ class OnlineSpeechDenoiser(
 
     companion object {
         init {
-            System.loadLibrary("sherpa-onnx-jni")
+            try {
+                System.loadLibrary("onnxruntime")
+            } catch (e: Throwable) {
+                // Ignore if onnxruntime is linked directly
+            }
+            try {
+                System.loadLibrary("sherpa-onnx-jni")
+            } catch (e: Throwable) {
+                android.util.Log.e("SherpaOnnx", "Error loading sherpa-onnx-jni", e)
+            }
         }
 
         @JvmStatic
@@ -65,8 +106,8 @@ class OnlineSpeechDenoiser(
         @JvmStatic
         private external fun run(
             ptr: Long,
-            sampleRate: Int,
-            samples: FloatArray
+            samples: FloatArray,
+            sampleRate: Int
         ): FloatArray
 
         @JvmStatic

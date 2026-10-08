@@ -6,6 +6,11 @@ import android.media.AudioTrack
 
 // A wrapper for AudioTrack to utilise live audio playback
 class LiveAudioPlayer (sampleRate: Int, channelConfig: Int, audioFormat: Int) {
+    private val minBuffer = maxOf(
+        AudioTrack.getMinBufferSize(sampleRate, channelConfig, audioFormat),
+        4096
+    )
+
     private val audioTrack = AudioTrack.Builder()
         .setAudioAttributes(
             AudioAttributes.Builder()
@@ -21,26 +26,32 @@ class LiveAudioPlayer (sampleRate: Int, channelConfig: Int, audioFormat: Int) {
                 .build()
         )
         .setTransferMode(AudioTrack.MODE_STREAM)
-        .setBufferSizeInBytes(
-            AudioTrack.getMinBufferSize(
-                sampleRate,
-                channelConfig,
-                audioFormat,
-            )
-        )
+        .setBufferSizeInBytes(minBuffer)
         .build()
 
     // Write a chunk to the stream to be played back
     fun writeChunk(chunk: ByteArray) {
-        audioTrack.write(chunk, 0, chunk.size)
+        if (audioTrack.state == AudioTrack.STATE_INITIALIZED) {
+            audioTrack.write(chunk, 0, chunk.size)
+        }
     }
 
     fun play() {
-        audioTrack.play()
+        if (audioTrack.state == AudioTrack.STATE_INITIALIZED) {
+            audioTrack.play()
+        }
     }
 
     fun release() {
-        audioTrack.stop()
-        audioTrack.release()
+        if (audioTrack.state == AudioTrack.STATE_INITIALIZED) {
+            try {
+                if (audioTrack.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                    audioTrack.stop()
+                }
+            } catch (e: Throwable) {
+                // Ignore stop error
+            }
+            audioTrack.release()
+        }
     }
 }
