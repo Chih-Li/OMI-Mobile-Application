@@ -6,15 +6,11 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import okio.Buffer
 import okio.withLock
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import android.os.Process
+import java.util.concurrent.CompletableFuture
 
-
-private const val WAV_HEADER_LENGTH = 44
-private const val WAV_AUDIO_ENCODING_BYTE_POSITION = 34
-private const val WAV_SAMPLE_RATE_BYTE_POSITION = 24
 
 // Construct to start recording. Provide sample rate and the length of each chunk in ms.
 // Use the getChunk() function to get a chunk of audio.
@@ -86,20 +82,24 @@ class LiveAudioRecorder(val sampleRate: Int, chunkTime: Int) {
 // Creates a buffer you can read and write to
 class AwaitableByteBuffer {
     private val buffer = Buffer()
-    private val bufferLock = ReentrantLock()
+    private val stateLock = ReentrantLock()
     private val waiters = mutableListOf<Waiter>()
+    private var isClosed = false
 
-    private class Waiter(val requiredBytes: Long, val latch: CountDownLatch)
+    private class Waiter(val requiredBytes: Long, val data: CompletableFuture<ByteArray>)
 
     // Writes data to the buffer and unblocks waiting readers
-    fun write(data: ByteArray) = bufferLock.withLock {
+    fun write(data: ByteArray) = stateLock.withLock {
+        if (isClosed)
+            return
+
         buffer.write(data)
 
         val iterator = waiters.iterator()
         while (iterator.hasNext()) {
             val w = iterator.next()
             if (buffer.size >= w.requiredBytes) {
-                w.latch.countDown()
+                w.data.complete(buffer.readByteArray(w.requiredBytes))
                 iterator.remove()
             }
         }
@@ -107,39 +107,28 @@ class AwaitableByteBuffer {
 
     // Reads the exact number of bytes provided and blocks until that amount is available
     fun readExact(exactBytes: Long): ByteArray {
-        var latch: CountDownLatch? = null
-        bufferLock.withLock {
+        val dataFuture = CompletableFuture<ByteArray>()
+        stateLock.withLock {
+            if (isClosed)
+                return ByteArray(0)
+
             if (buffer.size >= exactBytes) {
                 return buffer.readByteArray(exactBytes)
             } else {
-                latch = CountDownLatch(1)
-                waiters.add(Waiter(exactBytes, latch!!))
+                waiters.add(Waiter(exactBytes, dataFuture))
             }
         }
-
-        // Wait without holding bufferLock so writer thread can continue writing
-        try {
-            latch?.await()
-        } catch (e: InterruptedException) {
-            // Thread interrupted
-        }
-
-        bufferLock.withLock {
-            return if (buffer.size >= exactBytes) {
-                buffer.readByteArray(exactBytes)
-            } else {
-                buffer.readByteArray(buffer.size)
-            }
-        }
+        return dataFuture.get()
     }
 
     fun close() {
-        bufferLock.withLock {
+        stateLock.withLock {
             buffer.clear()
             for (w in waiters) {
-                w.latch.countDown()
+                w.data.complete(ByteArray(0))
             }
             waiters.clear()
+            isClosed = true
         }
     }
 }
