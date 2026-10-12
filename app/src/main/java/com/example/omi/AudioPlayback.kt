@@ -42,6 +42,12 @@ class LiveAudioPlayer (sampleRate: Int, channelConfig: Int, audioFormat: Int) {
         }
     }
 
+    fun setVolume(volume: Float) {
+        if (audioTrack.state == AudioTrack.STATE_INITIALIZED) {
+            audioTrack.setVolume(volume)
+        }
+    }
+
     fun release() {
         if (audioTrack.state == AudioTrack.STATE_INITIALIZED) {
             try {

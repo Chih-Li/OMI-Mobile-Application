@@ -1,6 +1,5 @@
 package com.example.omi.ui
 
-import android.app.Application
 import com.example.omi.domain.CategoryScore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -21,14 +20,11 @@ import androidx.compose.ui.text.style.TextAlign
 //import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.omi.domain.SoundTrack
 import com.example.omi.domain.VolumeControlViewModel
 import com.example.omi.ui.volume.TrackListScreen
-import com.example.omi.ui.theme.OMITheme
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Row
@@ -45,12 +41,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.platform.LocalContext
 import com.example.omi.AudioRecorder
 import com.example.omi.data.FileAudioClassifier
-import com.example.omi.domain.SpeechSeparator
 import com.example.omi.reduceSampleRate
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.AudioFormat
-import android.os.Process
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -58,8 +52,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
-import com.example.omi.domain.is_significant
-import com.example.omi.domain.is_secondary
 
 import android.util.Log
 import com.example.omi.data.AudioPipelineFactory
@@ -68,7 +60,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import com.example.omi.domain.AppMode
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.tooling.preview.Preview
 import com.example.omi.data.UserPreferenceRepository
 
 //interpretation layer import
@@ -84,8 +75,12 @@ import androidx.compose.foundation.layout.height
 import com.example.omi.LiveAudioPlayer
 import com.example.omi.LiveAudioRecorder
 import com.example.omi.domain.DeepFilterNetLiveSeparator
-import java.nio.ByteBuffer
+import com.example.omi.domain.LiveSoundTrack
+import com.example.omi.ui.volume.LiveTrackListScreen
+import com.example.omi.ui.volume.LiveVolumeControlViewModel
 import kotlin.concurrent.thread
+
+const val LIVE_SAMPLE_RATE = 16000
 
 @Composable
 fun HomeScreen(
@@ -331,6 +326,18 @@ fun HomeScreen(
                     }
                 }
 
+                val speechTrack = LiveSoundTrack(
+                    "Speech",
+                    LiveAudioPlayer(LIVE_SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT),
+                )
+                val backgroundTrack = LiveSoundTrack(
+                    "Background",
+                    LiveAudioPlayer(LIVE_SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT),
+                )
+                val liveControlViewModel = LiveVolumeControlViewModel(arrayOf(speechTrack, backgroundTrack))
+
+                LiveTrackListScreen(liveControlViewModel)
+
                 Button(
                     onClick = {
                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -342,23 +349,15 @@ fun HomeScreen(
                         if (!isLiveRunning) {
                             liveAudioProcessing?.interrupt()
                         } else {
-                            val sampleRate = 16000
-
                             liveAudioProcessing = thread {
                                 var audioRecorder: LiveAudioRecorder? = null
-                                var audioPlayback: LiveAudioPlayer? = null
                                 var audioSeparator: DeepFilterNetLiveSeparator? = null
-
                                 try {
-                                    audioPlayback = LiveAudioPlayer(
-                                        sampleRate,
-                                        AudioFormat.CHANNEL_OUT_MONO,
-                                        AudioFormat.ENCODING_PCM_16BIT
-                                    )
-                                    audioRecorder = LiveAudioRecorder(sampleRate, 10)
-                                    audioSeparator = DeepFilterNetLiveSeparator(context, sampleRate = sampleRate)
+                                    audioRecorder = LiveAudioRecorder(LIVE_SAMPLE_RATE, 10)
+                                    audioSeparator = DeepFilterNetLiveSeparator(context, sampleRate = LIVE_SAMPLE_RATE)
                                     audioSeparator.initialise()
-                                    audioPlayback.play()
+                                    speechTrack.audioPlayback.play()
+                                    backgroundTrack.audioPlayback.play()
 
                                     val directInputBuffer = java.nio.ByteBuffer.allocateDirect(320).order(java.nio.ByteOrder.LITTLE_ENDIAN)
 
@@ -372,13 +371,17 @@ fun HomeScreen(
 
                                                 audioSeparator.processFrame(directInputBuffer)
 
-                                                val outputBuffer = audioSeparator.getMixedFrame(1.0f, 1.0f)
-                                                    ?: audioSeparator.speechPcmBuffer
+                                                val speechBuffer = audioSeparator.getMixedFrame(1.0f, 0f)!!
+                                                val backgroundBuffer = audioSeparator.getMixedFrame(0f, 1f)!!
 
-                                                if (outputBuffer != null && outputBuffer.remaining() > 0) {
-                                                    val outputBytes = ByteArray(outputBuffer.remaining())
-                                                    outputBuffer.duplicate().get(outputBytes)
-                                                    audioPlayback.writeChunk(outputBytes)
+                                                if (speechBuffer.remaining() > 0 && backgroundBuffer.remaining() > 0) {
+                                                    val speechBytes = ByteArray(speechBuffer.remaining())
+                                                    speechBuffer.duplicate().get(speechBytes)
+                                                    speechTrack.audioPlayback.writeChunk(speechBytes)
+
+                                                    val backgroundBytes = ByteArray(backgroundBuffer.remaining())
+                                                    backgroundBuffer.duplicate().get(backgroundBytes)
+                                                    backgroundTrack.audioPlayback.writeChunk(backgroundBytes)
                                                 }
                                             }
                                         }
@@ -394,7 +397,8 @@ fun HomeScreen(
                                         Log.e("LiveMonitoring", "Error stopping audio recorder", e)
                                     }
                                     try {
-                                        audioPlayback?.release()
+                                        speechTrack.audioPlayback.release()
+                                        backgroundTrack.audioPlayback.release()
                                     } catch (e: Throwable) {
                                         Log.e("LiveMonitoring", "Error releasing audio playback", e)
                                     }
