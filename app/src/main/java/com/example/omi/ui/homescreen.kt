@@ -326,15 +326,23 @@ fun HomeScreen(
                     }
                 }
 
-                val speechTrack = LiveSoundTrack(
-                    "Speech",
-                    LiveAudioPlayer(LIVE_SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT),
-                )
-                val backgroundTrack = LiveSoundTrack(
-                    "Background",
-                    LiveAudioPlayer(LIVE_SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT),
-                )
-                val liveControlViewModel = LiveVolumeControlViewModel(arrayOf(speechTrack, backgroundTrack))
+                val liveControlViewModel = remember {
+                    LiveVolumeControlViewModel(
+                        arrayOf(
+                            LiveSoundTrack(
+                                "Speech",
+                                LiveAudioPlayer(LIVE_SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT),
+                            ),
+                            LiveSoundTrack(
+                                "Background",
+                                LiveAudioPlayer(LIVE_SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT),
+                            ),
+                        )
+                    )
+                }
+
+                val speechPlayback = liveControlViewModel.tracks[0].audioPlayback
+                val backgroundPlayback = liveControlViewModel.tracks[1].audioPlayback
 
                 LiveTrackListScreen(liveControlViewModel)
 
@@ -356,8 +364,8 @@ fun HomeScreen(
                                     audioRecorder = LiveAudioRecorder(LIVE_SAMPLE_RATE, 10)
                                     audioSeparator = DeepFilterNetLiveSeparator(context, sampleRate = LIVE_SAMPLE_RATE)
                                     audioSeparator.initialise()
-                                    speechTrack.audioPlayback.play()
-                                    backgroundTrack.audioPlayback.play()
+                                    speechPlayback.play()
+                                    backgroundPlayback.play()
 
                                     val directInputBuffer = java.nio.ByteBuffer.allocateDirect(320).order(java.nio.ByteOrder.LITTLE_ENDIAN)
 
@@ -377,11 +385,11 @@ fun HomeScreen(
                                                 if (speechBuffer.remaining() > 0 && backgroundBuffer.remaining() > 0) {
                                                     val speechBytes = ByteArray(speechBuffer.remaining())
                                                     speechBuffer.duplicate().get(speechBytes)
-                                                    speechTrack.audioPlayback.writeChunk(speechBytes)
+                                                    speechPlayback.writeChunk(speechBytes)
 
                                                     val backgroundBytes = ByteArray(backgroundBuffer.remaining())
                                                     backgroundBuffer.duplicate().get(backgroundBytes)
-                                                    backgroundTrack.audioPlayback.writeChunk(backgroundBytes)
+                                                    backgroundPlayback.writeChunk(backgroundBytes)
                                                 }
                                             }
                                         }
@@ -397,8 +405,8 @@ fun HomeScreen(
                                         Log.e("LiveMonitoring", "Error stopping audio recorder", e)
                                     }
                                     try {
-                                        speechTrack.audioPlayback.release()
-                                        backgroundTrack.audioPlayback.release()
+                                        speechPlayback.stop()
+                                        backgroundPlayback.stop()
                                     } catch (e: Throwable) {
                                         Log.e("LiveMonitoring", "Error releasing audio playback", e)
                                     }

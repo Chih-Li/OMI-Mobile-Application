@@ -48,6 +48,17 @@ class LiveAudioPlayer (sampleRate: Int, channelConfig: Int, audioFormat: Int) {
         }
     }
 
+    fun stop() {
+        if (audioTrack.state == AudioTrack.STATE_INITIALIZED) {
+            try {
+                audioTrack.pause()
+                audioTrack.flush()
+            } catch (e: Throwable) {
+                // Ignore
+            }
+        }
+    }
+
     fun release() {
         if (audioTrack.state == AudioTrack.STATE_INITIALIZED) {
             try {
