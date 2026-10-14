@@ -40,6 +40,11 @@ fun LiveTrackVolumeSlider(
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
 
                 Text(
+                    text = track.label,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
                     text = if (track.isMuted) "Muted" else "Volume: ${(track.volume * 100).toInt()}%",
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold

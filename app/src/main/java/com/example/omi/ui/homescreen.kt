@@ -87,6 +87,7 @@ fun HomeScreen(
     viewModel: VolumeControlViewModel,
     modifier: Modifier = Modifier
 ) {
+    Log.i(null, "Running")
     var isRecording by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) } // Play/Pause feature
     val coroutineScope = rememberCoroutineScope()
@@ -269,8 +270,7 @@ fun HomeScreen(
                                         { status -> Unit },
                                     )
 
-                                    socketManager.connect("ws://32.236.240.82:8765/audio_transfer")
-
+                                    socketManager.connect("ws://3.107.23.6:8765/audio_transfer")
                                     socketManager.sendAudioForSeparation(
                                         wavBytes = outputaudio.readBytes(),
                                         categories = naturalLabels
@@ -372,6 +372,7 @@ fun HomeScreen(
                                     kotlinx.coroutines.runBlocking {
                                         while (!Thread.currentThread().isInterrupted) {
                                             val chunk = audioRecorder.getChunk()
+                                            Log.i(null, "Is zero: ${chunk.all {it == 0.toByte()} }")
                                             if (chunk.isNotEmpty()) {
                                                 directInputBuffer.clear()
                                                 directInputBuffer.put(chunk)
@@ -379,17 +380,21 @@ fun HomeScreen(
 
                                                 audioSeparator.processFrame(directInputBuffer)
 
-                                                val speechBuffer = audioSeparator.getMixedFrame(1.0f, 0f)!!
-                                                val backgroundBuffer = audioSeparator.getMixedFrame(0f, 1f)!!
+                                                val speechBuffer = audioSeparator.speechPcmBuffer!!
+                                                val backgroundBuffer = audioSeparator.backgroundPcmBuffer!!
 
                                                 if (speechBuffer.remaining() > 0 && backgroundBuffer.remaining() > 0) {
                                                     val speechBytes = ByteArray(speechBuffer.remaining())
                                                     speechBuffer.duplicate().get(speechBytes)
                                                     speechPlayback.writeChunk(speechBytes)
 
+                                                    Log.i(null, "Speech is zero: ${speechBytes.all {it == 0.toByte()} }")
+
                                                     val backgroundBytes = ByteArray(backgroundBuffer.remaining())
                                                     backgroundBuffer.duplicate().get(backgroundBytes)
                                                     backgroundPlayback.writeChunk(backgroundBytes)
+
+                                                    Log.i(null, "Background is zero: ${backgroundBytes.all {it == 0.toByte()} }")
                                                 }
                                             }
                                         }
